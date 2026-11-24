@@ -334,6 +334,52 @@ export function agentCodeFromScan(raw: string): string | null {
 }
 
 /** One active agency by id (null when it is not live: not verified, unpaid or suspended). */
+export type AgentExtras = {
+  office_address: string | null
+  licence_authority: string | null
+  licence_number: string | null
+}
+
+/**
+ * Extra public details shown on the agency profile. Read on its own so the profile still
+ * opens if the database view doesn't have these columns yet (returns null then).
+ */
+export async function getAgentExtras(id: string): Promise<AgentExtras | null> {
+  try {
+    const { data, error } = await supabase
+      .from("agent_lookup")
+      .select("office_address, licence_authority, licence_number")
+      .eq("id", id)
+      .maybeSingle()
+    if (error || !data) return null
+    const row = data as Record<string, unknown>
+    const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null)
+    return {
+      office_address: text(row.office_address),
+      licence_authority: text(row.licence_authority),
+      licence_number: text(row.licence_number),
+    }
+  } catch {
+    return null
+  }
+}
+
+/** The agency updates the "About" part of its public profile (description, cities, years). */
+export async function updateMyAgencyAbout(
+  agentId: string,
+  values: { description: string; cities: string[]; years_experience: number },
+) {
+  const { error } = await supabase
+    .from("agents")
+    .update({
+      description: values.description.trim() || null,
+      cities: values.cities,
+      years_experience: Math.max(0, Math.min(99, Math.round(values.years_experience || 0))),
+    })
+    .eq("id", agentId)
+  if (error) throw new Error(error.message)
+}
+
 export async function getActiveAgentById(id: string): Promise<PublicAgent | null> {
   const { data, error } = await supabase
     .from("agent_lookup")

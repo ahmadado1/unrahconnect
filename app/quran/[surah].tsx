@@ -9,6 +9,8 @@ import TafsirSheet from "@/app/components/TafsirSheet"
 import MushafFittedLine, { MUSHAF_FONT_BOLD, MUSHAF_INK } from "@/app/components/MushafFittedLine"
 import QuranJumpPicker, { type QuranJumpTarget } from "@/app/components/QuranJumpPicker"
 import MushafSettingsDrawer, {
+  MushafPageDesignSection,
+  MushafThemeSection,
   MushafFontSection,
   MushafReadModeSection,
   MushafTextSizeSection,
@@ -29,6 +31,26 @@ import {
   type MushafFontConfig,
 } from "@/lib/mushafFonts"
 import { juzForPage } from "@/lib/mushafJuz"
+import {
+  MushafPaletteContext,
+  useMushafPalette,
+  useMushafReader,
+  type PageDesign,
+  type ReaderPalette,
+} from "@/lib/mushafReader"
+import {
+  ArabesqueFrame,
+  CuspLabel,
+  FRAME_BAND,
+  FRAME_INSET,
+  OpeningFrame,
+  OrnateHeaderBand,
+  openingTextBox,
+} from "@/app/components/MushafOrnaments"
+import MushafReaderMenu, { MushafTapHint, type MenuGoal } from "@/app/components/MushafReaderMenu"
+import { surahForPage } from "@/lib/quranPages"
+import { goalStats, loadGoals, onGoalsChange, sortGoals } from "@/lib/quranGoals"
+import { toArabicIndic } from "@/lib/mushafFontSize"
 import { createMushafJumpId } from "@/lib/mushafJump"
 import {
   getCachedQuranReadMode,
@@ -41,21 +63,21 @@ import { AL_MULK_SURAH_NUMBER } from "@/lib/homeQuranCard"
 import { KAHF_AYAH_COUNT, saveKahfWeeklyProgress } from "@/lib/kahfWeekly"
 import { scheduleAlKahfReminder, scheduleAlMulkReminder, scheduleQuranGoalReminders } from "@/lib/notifications"
 import { recordQuranLastRead } from "@/lib/quranLastRead"
-import { getSurahMeta } from "@/lib/quranSurahMeta"
+import { ayahCountForSurah, getSurahMeta } from "@/lib/quranSurahMeta"
 import { useFonts } from "@expo-google-fonts/scheherazade-new"
 import { Ionicons } from "@expo/vector-icons"
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import { useKeepAwake } from "expo-keep-awake"
 import { useFocusEffect, useLocalSearchParams, useRouter, Stack } from "expo-router"
 import { StatusBar } from "expo-status-bar"
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { ActivityIndicator, Alert, AppState, Dimensions, FlatList, Platform, ScrollView, StyleSheet, Text, View } from "react-native"
 import * as Clipboard from "expo-clipboard"
 import * as Haptics from "expo-haptics"
 import TouchableOpacity from "@/app/components/AppPressable"
 import Reanimated, { FadeIn, ZoomIn } from "react-native-reanimated"
-import { FlatList as GestureFlatList, GestureHandlerRootView } from "react-native-gesture-handler"
+import { FlatList as GestureFlatList, Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { supabase } from "../../lib/supabase"
 import VerseReciterPicker from "@/app/components/VerseReciterPicker"
@@ -145,12 +167,13 @@ function SurahBanner({
   fontsLoaded: boolean
   fontSize: number
 }) {
+  const pal = useMushafPalette()
   if (!name || !fontsLoaded) return null
 
   return (
     <View style={mStyles.surahBanner}>
-      <View style={mStyles.surahBannerFrame}>
-        <View style={mStyles.surahBannerInner}>
+      <View style={[mStyles.surahBannerFrame, { borderColor: pal.gold, backgroundColor: pal.badgeBg }]}>
+        <View style={[mStyles.surahBannerInner, { borderColor: pal.gold, backgroundColor: pal.labBg }]}>
           <View style={mStyles.surahBannerSide}>
             <View style={mStyles.surahBannerDiamondOuter} />
             <View style={mStyles.surahBannerDiamondInner} />
@@ -158,7 +181,7 @@ function SurahBanner({
           <Text
             style={[
               mStyles.surahBannerText,
-              { fontSize: Math.round(fontSize * 0.95), fontFamily: MUSHAF_FONT_BOLD },
+              { fontSize: Math.round(fontSize * 0.95), fontFamily: MUSHAF_FONT_BOLD, color: pal.label },
             ]}
           >
             {name}
@@ -182,10 +205,11 @@ function BismillahLine({
   fontSize: number
   mushafFont: MushafFontConfig
 }) {
+  const pal = useMushafPalette()
   if (!fontsLoaded) return null
   const metrics = mushafFontMetrics(mushafFont, fontSize)
   return (
-    <View style={mStyles.bismillahRow}>
+    <View style={[mStyles.bismillahRow, { borderColor: pal.gold }]}>
       <Text
         style={[
           mStyles.bismillahText,
@@ -193,6 +217,7 @@ function BismillahLine({
             fontSize: metrics.fontSize,
             lineHeight: metrics.bismillahLineHeight,
             fontFamily: mushafFont.family,
+            color: pal.ink,
           },
         ]}
       >
@@ -228,7 +253,9 @@ function MushafTextFlow({
   onParagraphSettled,
   onAnchorLayout,
   onVersePress,
+  hideBanner = false,
 }: {
+  hideBanner?: boolean
   blocks: MushafBlock[]
   fontsLoaded: boolean
   surahNames: Record<number, string>
@@ -261,11 +288,13 @@ function MushafTextFlow({
               {isTarget && headerHighlighted ? (
                 <View pointerEvents="none" style={mStyles.headerGlow} />
               ) : null}
-              <SurahBanner
-                name={surahNames[surahNumber] ?? ""}
-                fontsLoaded={fontsLoaded}
-                fontSize={fontSize}
-              />
+              {hideBanner ? null : (
+                <SurahBanner
+                  name={surahNames[surahNumber] ?? ""}
+                  fontsLoaded={fontsLoaded}
+                  fontSize={fontSize}
+                />
+              )}
               {surahNumber !== 9 && surahNumber !== 1 && (
                 <BismillahLine fontsLoaded={fontsLoaded} fontSize={fontSize} mushafFont={mushafFont} />
               )}
@@ -306,7 +335,15 @@ function MushafPageContent({
   surahEndKey,
   onSurahEndReady,
   onVersePress,
+  design = "ornate",
+  pal,
+  topInset = 0,
+  bottomInset = 0,
 }: {
+  design?: PageDesign
+  pal: ReaderPalette
+  topInset?: number
+  bottomInset?: number
   pageNumber: number
   fontsLoaded: boolean
   surahNames: Record<number, string>
@@ -335,6 +372,17 @@ function MushafPageContent({
   const anchorRef = useRef<View>(null)
   const alignRef = useRef<() => void>(() => {})
   const alignedKey = useRef("")
+  // Size of the framed area, and the text size used inside the oval of the opening pages.
+  const [box, setBox] = useState({ w: 0, h: 0 })
+  const [openingFont, setOpeningFont] = useState(() => Math.min(fontSize, 26))
+  const openingHeight = useRef(0)
+  const openingTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => {
+    setOpeningFont(Math.min(fontSize, 26))
+  }, [fontSize, box.w, box.h])
+  useEffect(() => () => {
+    if (openingTimer.current) clearTimeout(openingTimer.current)
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -472,9 +520,9 @@ function MushafPageContent({
 
   if (loading) {
     return (
-      <View style={mStyles.pageContainer}>
-        <View style={mStyles.pageLoading}>
-          <ActivityIndicator color="#8B6914" size="large" />
+      <View style={[mStyles.pageContainer, { backgroundColor: pal.page }]}>
+        <View style={[mStyles.pageLoading, { backgroundColor: pal.page }]}>
+          <ActivityIndicator color={pal.gold} size="large" />
         </View>
       </View>
     )
@@ -482,8 +530,8 @@ function MushafPageContent({
 
   if (error || !isUsableMushafPage(pageData)) {
     return (
-      <View style={mStyles.pageContainer}>
-        <View style={mStyles.pageLoading}>
+      <View style={[mStyles.pageContainer, { backgroundColor: pal.page }]}>
+        <View style={[mStyles.pageLoading, { backgroundColor: pal.page }]}>
           <Text style={mStyles.pageError}>{t("quranPageLoadFailed")}</Text>
           <TouchableOpacity
             onPress={() => setRetryCount(count => count + 1)}
@@ -502,21 +550,45 @@ function MushafPageContent({
   // Prefer API juz; always clamp via Madani page→juz so layout never glues juz+page (e.g. "Juz 350")
   const juzNumber = juzForPage(pageNumber)
 
-  return (
-    <View style={[mStyles.pageContainer, pageHeight > 0 && { height: pageHeight }]}>
-      <View style={mStyles.pageMetaBar}>
-        <Text style={mStyles.metaText}>{t("quranJuz", { number: juzNumber })}</Text>
-        <Text style={mStyles.metaSeparator}>·</Text>
-        <Text style={mStyles.metaText}>{t("quranPage", { number: pageNumber })}</Text>
-        <Text style={[mStyles.metaText, mStyles.metaSurah]} numberOfLines={1}>
-          {primarySurahName}
-        </Text>
-      </View>
+  const juzLabel = t("quranJuz", { number: juzNumber })
+  const pageLabel = t("quranPage", { number: pageNumber })
+  const surahTitle = primarySurahName ? `سورة ${primarySurahName}` : ""
+  const containerStyle = [
+    mStyles.pageContainer,
+    { backgroundColor: pal.page, paddingTop: topInset, paddingBottom: bottomInset },
+    pageHeight > 0 && { height: pageHeight },
+  ]
+  const measureBox = (event: { nativeEvent: { layout: { width: number; height: number } } }) => {
+    const { width, height } = event.nativeEvent.layout
+    setBox(current => (Math.abs(current.w - width) < 1 && Math.abs(current.h - height) < 1 ? current : { w: width, h: height }))
+  }
 
-      <View ref={portRef} style={mStyles.pageScroll} collapsable={false}>
+  const flow = (size: number, hideBanner = false) => (
+    <MushafTextFlow
+      blocks={flowBlocks}
+      fontsLoaded={fontsLoaded}
+      surahNames={surahNames}
+      fontSize={size}
+      mushafFont={pageFont}
+      hideBanner={hideBanner}
+      headerSurah={focus && toHeader ? focus.surah : undefined}
+      headerHighlighted={highlighted && toHeader}
+      headerRef={toHeader ? anchorRef : undefined}
+      verseKey={verseKey}
+      verseHighlighted={highlighted && !toHeader}
+      verseAnchorRef={verseKey ? anchorRef : undefined}
+      onParagraphSettled={onParagraphSettled}
+      onAnchorLayout={() => alignRef.current()}
+      onVersePress={onVersePress}
+    />
+  )
+
+  // The page text scrolls inside the frame when a large text size does not fit.
+  const scroll = (children: ReactNode) => (
+    <View ref={portRef} style={[mStyles.pageScroll, mStyles.clear]} collapsable={false}>
       <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
         ref={scrollRef}
-        style={mStyles.pageScroll}
+        style={[mStyles.pageScroll, mStyles.clear]}
         contentContainerStyle={mStyles.pageScrollContent}
         showsVerticalScrollIndicator={false}
         nestedScrollEnabled
@@ -525,41 +597,103 @@ function MushafPageContent({
         onContentSizeChange={() => alignRef.current()}
       >
         <View ref={contentRef} collapsable={false} onLayout={() => alignRef.current()}>
-        <View style={mStyles.pageFrameOuter}>
-          <View style={mStyles.pageFrameInner}>
+          {children}
+        </View>
+      </ScrollView>
+    </View>
+  )
+
+  // Opening pages (Al-Fatiha, start of Al-Baqarah): the text sits in a decorated oval.
+  if (design === "ornate" && pageNumber <= 2) {
+    const textBox = box.w > 0 ? openingTextBox(box.w, box.h) : null
+    return (
+      <View style={containerStyle}>
+        <View style={mStyles.ornateArea} onLayout={measureBox}>
+          <OpeningFrame
+            width={box.w}
+            height={box.h}
+            p={pal}
+            title={surahTitle}
+            pageLabel={toArabicIndic(pageNumber)}
+            idKey={`o${pageNumber}`}
+          >
+            <ScrollView
+              showsVerticalScrollIndicator={false}
+              nestedScrollEnabled
+              contentContainerStyle={mStyles.openingScroll}
+              onContentSizeChange={(_w, h) => {
+                // Make the text smaller until it fits the oval (waits for the lines to settle).
+                openingHeight.current = h
+                if (openingTimer.current) clearTimeout(openingTimer.current)
+                openingTimer.current = setTimeout(() => {
+                  if (textBox && openingHeight.current > textBox.h + 1) {
+                    setOpeningFont(size => (size > 16 ? size - 2 : size))
+                  }
+                }, 250)
+              }}
+            >
+              {flow(openingFont, true)}
+            </ScrollView>
+          </OpeningFrame>
+        </View>
+      </View>
+    )
+  }
+
+  // Ornate page: arabesque border, header band (Juz · surah · page), page number at the foot.
+  if (design === "ornate") {
+    const innerWidth = Math.max(0, box.w - 2 * FRAME_INSET)
+    return (
+      <View style={containerStyle}>
+        <View style={mStyles.ornateArea} onLayout={measureBox}>
+          <ArabesqueFrame width={box.w} height={box.h} p={pal} idKey={`f${pageNumber}`} />
+          <View style={[mStyles.ornateInner, { top: FRAME_INSET - 1, left: FRAME_INSET, right: FRAME_INSET, bottom: FRAME_INSET }]}>
+            <OrnateHeaderBand
+              width={innerWidth}
+              p={pal}
+              juzLabel={juzLabel}
+              surahLabel={surahTitle}
+              pageLabel={pageLabel}
+              idKey={`h${pageNumber}`}
+            />
+            {scroll(<View style={mStyles.ornateContent}>{flow(fontSize)}</View>)}
+          </View>
+          <View pointerEvents="none" style={mStyles.ornatePageNo}>
+            <CuspLabel width={62} height={FRAME_BAND} p={pal} text={toArabicIndic(pageNumber)} />
+          </View>
+        </View>
+      </View>
+    )
+  }
+
+  // Simple page: thin gold lines (the earlier design), in the chosen colours.
+  return (
+    <View style={containerStyle}>
+      <View style={[mStyles.pageMetaBar, { backgroundColor: pal.page, borderBottomColor: `${pal.gold}55` }]}>
+        <Text style={[mStyles.metaText, { color: pal.meta }]}>{juzLabel}</Text>
+        <Text style={[mStyles.metaSeparator, { color: pal.meta }]}>·</Text>
+        <Text style={[mStyles.metaText, { color: pal.meta }]}>{pageLabel}</Text>
+        <Text style={[mStyles.metaText, mStyles.metaSurah, { color: pal.gold }]} numberOfLines={1}>
+          {primarySurahName}
+        </Text>
+      </View>
+      {scroll(
+        <View style={[mStyles.pageFrameOuter, { borderColor: pal.meta, backgroundColor: pal.page }]}>
+          <View style={[mStyles.pageFrameInner, { borderColor: pal.meta, backgroundColor: pal.page }]}>
             <View style={mStyles.pageContent}>
               <View style={mStyles.ornamentTop}>
-                <View style={mStyles.borderLineOuter} />
-                <View style={mStyles.borderLineInner} />
+                <View style={[mStyles.borderLineOuter, { backgroundColor: pal.meta }]} />
+                <View style={[mStyles.borderLineInner, { backgroundColor: pal.meta }]} />
               </View>
-
-              <MushafTextFlow
-                blocks={flowBlocks}
-                fontsLoaded={fontsLoaded}
-                surahNames={surahNames}
-                fontSize={fontSize}
-                mushafFont={pageFont}
-                headerSurah={focus && toHeader ? focus.surah : undefined}
-                headerHighlighted={highlighted && toHeader}
-                headerRef={toHeader ? anchorRef : undefined}
-                verseKey={verseKey}
-                verseHighlighted={highlighted && !toHeader}
-                verseAnchorRef={verseKey ? anchorRef : undefined}
-                onParagraphSettled={onParagraphSettled}
-                onAnchorLayout={() => alignRef.current()}
-                onVersePress={onVersePress}
-              />
-
+              {flow(fontSize)}
               <View style={mStyles.ornamentBottom}>
-                <View style={mStyles.borderLineInner} />
-                <View style={mStyles.borderLineOuter} />
+                <View style={[mStyles.borderLineInner, { backgroundColor: pal.meta }]} />
+                <View style={[mStyles.borderLineOuter, { backgroundColor: pal.meta }]} />
               </View>
             </View>
           </View>
-        </View>
-        </View>
-      </ScrollView>
-      </View>
+        </View>,
+      )}
     </View>
   )
 }
@@ -581,7 +715,17 @@ function MushafView({
   onSurahEndReady,
   onVersePress,
   onOpenGoal,
+  design,
+  pal,
+  onListen,
+  onOpenInfo,
 }: {
+  design: PageDesign
+  pal: ReaderPalette
+  /** Listen from the first ayah of this page. */
+  onListen: (page: number) => void
+  /** About the surah of this page. */
+  onOpenInfo: (surah: number) => void
   currentPage: number
   setCurrentPage: (p: number) => void
   insets: any
@@ -620,6 +764,75 @@ function MushafView({
   )
   const pageFromSwipeRef = useRef(false)
   const hasSyncedPagerRef = useRef(false)
+  /** Next page change comes from the page slider: jump there without animating through pages. */
+  const instantRef = useRef(false)
+
+  // ── Reader menu (Apple Books style): shown on open, then hidden; tap the middle to toggle. ──
+  const [menuVisible, setMenuVisible] = useState(true)
+  const [hintVisible, setHintVisible] = useState(false)
+  const touchedRef = useRef(false)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (!touchedRef.current) setMenuVisible(false)
+    }, 2500)
+    let hintTimer: ReturnType<typeof setTimeout> | null = null
+    AsyncStorage.getItem("mushaf_tap_hint_v1")
+      .then(seen => {
+        if (seen) return
+        AsyncStorage.setItem("mushaf_tap_hint_v1", "1").catch(() => {})
+        hintTimer = setTimeout(() => {
+          setHintVisible(true)
+          hintTimer = setTimeout(() => setHintVisible(false), 5000)
+        }, 2800)
+      })
+      .catch(() => {})
+    return () => {
+      clearTimeout(timer)
+      if (hintTimer) clearTimeout(hintTimer)
+    }
+  }, [])
+
+  const turnPage = (delta: number) => {
+    const next = Math.min(MUSHAF_PAGE_COUNT, Math.max(1, currentPage + delta))
+    if (next !== currentPage) {
+      Haptics.selectionAsync().catch(() => {})
+      setCurrentPage(next)
+    }
+  }
+  const onPageTap = (x: number) => {
+    touchedRef.current = true
+    setHintVisible(false)
+    if (menuVisible) {
+      setMenuVisible(false)
+      return
+    }
+    // Printed Arabic Mushaf: the next page is on the left.
+    if (x < SCREEN_WIDTH * 0.18) turnPage(1)
+    else if (x > SCREEN_WIDTH * 0.82) turnPage(-1)
+    else setMenuVisible(true)
+  }
+  const pageTap = Gesture.Tap()
+    .runOnJS(true)
+    .maxDistance(10)
+    .maxDuration(400)
+    .onEnd((event, success) => {
+      if (success) onPageTap(event.absoluteX)
+    })
+
+  // Today's progress of the most urgent Quran goal (for the ring in the menu).
+  const [goal, setGoal] = useState<MenuGoal>(null)
+  useEffect(() => {
+    const apply = (goals: Awaited<ReturnType<typeof loadGoals>>) => {
+      const first = sortGoals(goals)[0]
+      if (!first) return setGoal(null)
+      const stats = goalStats(first)
+      setGoal({ read: stats.todayRead, target: stats.todayTarget })
+    }
+    loadGoals().then(apply).catch(() => {})
+    return onGoalsChange(apply)
+  }, [])
+
+  const surahOfPage = (page: number) => surahNames[surahForPage(page)] ?? ""
 
   useEffect(() => {
     const loadSurahNames = async () => {
@@ -662,7 +875,8 @@ function MushafView({
       return
     }
     const jumping = mushafFocus?.page === indexToPage(pageIndex)
-    const animated = hasSyncedPagerRef.current && !jumping
+    const animated = hasSyncedPagerRef.current && !jumping && !instantRef.current
+    instantRef.current = false
     hasSyncedPagerRef.current = true
     const timer = setTimeout(() => {
       flatListRef.current?.scrollToIndex({
@@ -674,36 +888,9 @@ function MushafView({
   }, [pageIndex, targetSurah, mushafFocus?.id])
 
   return (
-    <GestureHandlerRootView style={mStyles.mushafRoot}>
-      <View style={[mStyles.mushafHeader, { paddingTop: insets.top }]}>
-        <TouchableOpacity onPress={() => router.back()} style={mStyles.mushafHeaderBtn}>
-          <Ionicons name="chevron-back" size={20} color="#fff" />
-          <Text style={mStyles.mushafHeaderBackText}>{t("quran")}</Text>
-        </TouchableOpacity>
-
-        <View style={mStyles.mushafHeaderActions}>
-          {onOpenGoal ? (
-            <TouchableOpacity onPress={onOpenGoal} style={[mStyles.mushafToggleBtn, mStyles.mushafMenuBtn]} accessibilityLabel={t("qgTitle")}>
-              <Ionicons name="flag-outline" size={17} color="#C9A84C" />
-            </TouchableOpacity>
-          ) : null}
-          <TouchableOpacity
-            onPress={() => setJumpOpen(true)}
-            style={mStyles.mushafToggleBtn}
-            accessibilityLabel={t("quranGoToA11y")}
-          >
-            <Ionicons name="search-outline" size={16} color="#C9A84C" />
-            <Text style={mStyles.mushafToggleText}>{t("quranGoTo")}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            onPress={onOpenSettings}
-            style={[mStyles.mushafToggleBtn, mStyles.mushafMenuBtn]}
-            accessibilityLabel={t("mushafSettingsOpen")}
-          >
-            <Ionicons name="menu" size={18} color="#C9A84C" />
-          </TouchableOpacity>
-        </View>
-      </View>
+    <MushafPaletteContext.Provider value={pal}>
+    <GestureHandlerRootView style={[mStyles.mushafRoot, { backgroundColor: pal.page }]}>
+      <StatusBar hidden={!menuVisible} style={pal.dark ? "light" : "dark"} animated />
 
       <QuranJumpPicker
         visible={jumpOpen}
@@ -713,6 +900,8 @@ function MushafView({
         initialAyah={targetAyah}
       />
 
+      <GestureDetector gesture={pageTap}>
+      <View style={mStyles.mushafPager} collapsable={false}>
       <GestureFlatList
         ref={flatListRef}
         data={pages}
@@ -722,7 +911,7 @@ function MushafView({
         showsHorizontalScrollIndicator={false}
         initialScrollIndex={pageIndex}
         keyExtractor={item => item.toString()}
-        extraData={`${mushafFont.id}:${fontSize}:${mushafFocus?.id ?? 0}:${mushafFocus?.page ?? 0}:${mushafFocus?.surah ?? 0}:${mushafFocus?.ayah ?? 0}`}
+        extraData={`${design}:${pal.page}:${mushafFont.id}:${fontSize}:${mushafFocus?.id ?? 0}:${mushafFocus?.page ?? 0}:${mushafFocus?.surah ?? 0}:${mushafFocus?.ayah ?? 0}`}
         style={mStyles.mushafPager}
         onLayout={event => {
           const height = event.nativeEvent.layout.height
@@ -747,6 +936,10 @@ function MushafView({
           <MushafPageContent
             key={item}
             pageNumber={item}
+            design={design}
+            pal={pal}
+            topInset={insets.top}
+            bottomInset={insets.bottom}
             fontsLoaded={fontsLoaded}
             surahNames={surahNames}
             targetSurah={targetSurah}
@@ -773,32 +966,34 @@ function MushafView({
           })
         }}
       />
-
-      <View style={[mStyles.navBar, { paddingBottom: insets.bottom + 6 }]}>
-        <TouchableOpacity
-          onPress={() => setCurrentPage(Math.min(MUSHAF_PAGE_COUNT, currentPage + 1))}
-          style={mStyles.navBtnRow}
-          disabled={currentPage >= MUSHAF_PAGE_COUNT}
-        >
-          <Ionicons name="chevron-back" size={18} color="#C9A84C" />
-          <Text style={mStyles.navLabel}>{t("quranNext")}</Text>
-        </TouchableOpacity>
-
-        <View style={mStyles.navCenter}>
-          <Text style={mStyles.navPage}>{currentPage}</Text>
-          <Text style={mStyles.navTotal}>{t("quranPageOf", { total: MUSHAF_PAGE_COUNT })}</Text>
-        </View>
-
-        <TouchableOpacity
-          onPress={() => setCurrentPage(Math.max(1, currentPage - 1))}
-          style={mStyles.navBtnRow}
-          disabled={currentPage <= 1}
-        >
-          <Text style={mStyles.navLabel}>{t("quranPrev")}</Text>
-          <Ionicons name="chevron-forward" size={18} color="#C9A84C" />
-        </TouchableOpacity>
       </View>
+      </GestureDetector>
+
+      <MushafReaderMenu
+        visible={menuVisible}
+        topInset={insets.top}
+        bottomInset={insets.bottom}
+        p={pal}
+        page={currentPage}
+        surahLabel={surahOfPage(currentPage) ? `سورة ${surahOfPage(currentPage)}` : ""}
+        nameFor={page => `${surahOfPage(page)} · ${t("quranJuz", { number: juzForPage(page) })}`}
+        goal={goal}
+        onClose={() => router.back()}
+        onBookmarks={() => router.push("/quran/bookmark")}
+        onContents={() => setJumpOpen(true)}
+        onListen={() => onListen(currentPage)}
+        onThemes={onOpenSettings}
+        onGoal={() => onOpenGoal?.()}
+        onInfo={() => onOpenInfo(surahForPage(currentPage))}
+        onSeek={page => {
+          if (page === currentPage) return
+          instantRef.current = true
+          setCurrentPage(page)
+        }}
+      />
+      <MushafTapHint visible={hintVisible && !menuVisible} p={pal} bottomInset={insets.bottom} />
     </GestureHandlerRootView>
+    </MushafPaletteContext.Provider>
   )
 }
 
@@ -1007,6 +1202,9 @@ export default function SurahScreen() {
     return () => clearInterval(timer)
   }, [queueGoalPages])
   const [surahInfoOpen, setSurahInfoOpen] = useState(false)
+  /** Surah shown in "About this surah" (the reader can be on another surah's page). */
+  const [infoSurah, setInfoSurah] = useState<number | null>(null)
+  const reader = useMushafReader(isDark)
 
   const initialLang = normalizeReadLanguage(i18n.language)
 
@@ -1713,6 +1911,29 @@ const fetchWithRetry = async (url: string, retries = 3): Promise<Response> => {
         surahEndKey={Number(verses) > 0 ? `${surah}:${verses}` : undefined}
         onSurahEndReady={armSurahReview}
         onOpenGoal={() => setGoalOpen(true)}
+        design={reader.prefs.design}
+        pal={reader.palette}
+        onOpenInfo={s2 => {
+          setInfoSurah(s2)
+          setSurahInfoOpen(true)
+        }}
+        onListen={async page => {
+          // Listen: play from the first ayah on this page to the end of its surah (tap again to pause).
+          if (playback.playing) {
+            pauseQuran()
+            return
+          }
+          const first = await getFirstVerseOnPage(page)
+          if (!first) return
+          void playVerse({
+            surah: first.surah,
+            ayah: first.ayah,
+            lastAyah: ayahCountForSurah(first.surah) || first.ayah,
+            reciter: getVerseReciter(reciterId),
+            continuous: true,
+            title: getSurahMeta(first.surah)?.arabicName ?? "",
+          })
+        }}
         onVersePress={(s2, a2, n2) => setVerseMenu({ surah: s2, ayah: a2, name: n2 || (s2 === surahNumber ? String(name || "") : "") })}
       />
     ) : (
@@ -1936,7 +2157,14 @@ const fetchWithRetry = async (url: string, retries = 3): Promise<Response> => {
       setTimeout(() => setReciterPickerOpen(true), 250)
     }}
   />
-  <SurahInfoSheet visible={surahInfoOpen} surah={surahNumber} onClose={() => setSurahInfoOpen(false)} />
+  <SurahInfoSheet
+    visible={surahInfoOpen}
+    surah={infoSurah ?? surahNumber}
+    onClose={() => {
+      setSurahInfoOpen(false)
+      setInfoSurah(null)
+    }}
+  />
   <VerseReciterPicker
     visible={reciterPickerOpen}
     selectedId={reciterId}
@@ -1959,6 +2187,12 @@ const fetchWithRetry = async (url: string, retries = 3): Promise<Response> => {
     }}
   />
   <MushafSettingsDrawer visible={settingsOpen} onClose={closeSettings}>
+    {viewMode === "mushaf" ? (
+      <>
+        <MushafThemeSection theme={reader.prefs.theme} onSelect={reader.setTheme} />
+        <MushafPageDesignSection design={reader.prefs.design} onSelect={reader.setDesign} />
+      </>
+    ) : null}
     <MushafQuickActions
       items={[
         { icon: "flag-outline", label: t("qgTitle"), onPress: () => { closeSettings(); setTimeout(() => setGoalOpen(true), 250) } },
@@ -2129,6 +2363,12 @@ const mStyles = StyleSheet.create({
   mushafPager: {
     flex: 1,
   },
+  clear: { backgroundColor: "transparent" },
+  ornateArea: { flex: 1, marginHorizontal: 4, marginVertical: 4 },
+  ornateInner: { position: "absolute" },
+  ornateContent: { paddingHorizontal: 8, paddingTop: 6, paddingBottom: 14 },
+  ornatePageNo: { position: "absolute", bottom: 3, left: 0, right: 0, alignItems: "center" },
+  openingScroll: { flexGrow: 1, justifyContent: "center", paddingVertical: 4 },
   pageContainer: {
     flex: 1,
     width: SCREEN_WIDTH,

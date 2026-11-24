@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from "react-native"
 // pages), where the normal React Native Pressable often loses the tap to the swipe.
 import { Pressable } from "react-native-gesture-handler"
 import { toArabicIndic } from "../../lib/mushafFontSize"
+import { useMushafPalette } from "../../lib/mushafReader"
 import {
   mushafFontMetrics,
   mushafWordText,
@@ -75,6 +76,7 @@ export default function MushafFittedLine({
   /** Tap on a verse-end number: "surah:ayah" (opens the verse menu: play, tafsir, bookmark). */
   onVersePress?: (verseKey: string) => void
 }) {
+  const pal = useMushafPalette()
   const { fontSize: wordSize, lineHeight } = mushafFontMetrics(mushafFont, fontSize)
   const gap = Math.max(4, Math.round(fontSize * 0.16))
   const [boxWidth, setBoxWidth] = useState(0)
@@ -122,7 +124,7 @@ export default function MushafFittedLine({
     return <View style={{ width: "100%", minHeight: lineHeight }} />
   }
 
-  const wordStyle = [styles.word, { fontSize: wordSize, lineHeight, fontFamily: mushafFont.family }]
+  const wordStyle = [styles.word, { fontSize: wordSize, lineHeight, fontFamily: mushafFont.family, color: pal.ink }]
 
   const rememberWidth = (key: string, width: number) => {
     setWidths(current => {
@@ -152,10 +154,10 @@ export default function MushafFittedLine({
     const marker = markerMetrics(piece.verseNumber, fontSize)
     const badgeStyle = [
       styles.verseEndBadge,
-      { width: marker.width, height: marker.height, borderRadius: marker.height / 2 },
+      { width: marker.width, height: marker.height, borderRadius: marker.height / 2, backgroundColor: pal.badgeBg, borderColor: pal.badgeBorder },
     ]
     const label = (
-      <Text style={[styles.verseEndText, { fontSize: marker.digitSize, fontFamily: MUSHAF_FONT_BOLD }]}>
+      <Text style={[styles.verseEndText, { fontSize: marker.digitSize, fontFamily: MUSHAF_FONT_BOLD, color: pal.badgeText }]}>
         {marker.label}
       </Text>
     )

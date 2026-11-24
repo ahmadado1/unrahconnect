@@ -25,6 +25,7 @@ export const SYNC_KEYS = [
   "quran_translation_size_v1",
   "mushaf_font",
   "mushaf_font_size_v1",
+  "mushaf_reader_v1",
   "kahf_weekly_progress_v1",
   "mulk_nightly_progress_v1",
   // Prayer

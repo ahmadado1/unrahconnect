@@ -1,14 +1,18 @@
-// Agency profile in the app. Contact taps are counted as leads for the agency's dashboard,
-// and pilgrims can join the agency (same as entering its agent code or scanning its QR).
+// Agency profile in the app. Everything the agency filled in is public (about, cities, office
+// address, licence, phone, email, website). Only WhatsApp waits until the pilgrim connects.
+// Contact taps are counted as leads for the agency's dashboard, and pilgrims can join the
+// agency (same as entering its agent code or scanning its QR).
 import { AppIcon } from "@/components/AppIcon"
 import { useTheme } from "@/context/themeContext"
 import {
   getActiveAgentById,
+  getAgentExtras,
   getMyAgentId,
   getMyAgentProfile,
   isSignedIn,
   joinAgent,
   recordLead,
+  type AgentExtras,
   type LeadType,
   type PublicAgent,
 } from "@/lib/agents"
@@ -47,6 +51,7 @@ export default function AgentProfileScreen() {
   const viewerIsAgency = useIsAgent()
 
   const [agent, setAgent] = useState<PublicAgent | null>(null)
+  const [extras, setExtras] = useState<AgentExtras | null>(null)
   const [loading, setLoading] = useState(true)
   const [myAgentId, setMyAgentId] = useState<string | null>(null)
   // The agency looking at its own public profile sees everything
@@ -70,12 +75,14 @@ export default function AgentProfileScreen() {
 
   const load = useCallback(async () => {
     try {
-      const [row, mine, own] = await Promise.all([
+      const [row, mine, own, more] = await Promise.all([
         getActiveAgentById(String(id)),
         getMyAgentId(),
         getMyAgentProfile().catch(() => null),
+        getAgentExtras(String(id)),
       ])
       setAgent(row)
+      setExtras(more)
       setMyAgentId(mine)
       setOwnAgencyId(own?.id ?? null)
     } catch (e) {
@@ -144,8 +151,15 @@ export default function AgentProfileScreen() {
   const hasWhatsapp = Boolean(digits(agent.whatsapp) || digits(agent.phone))
   const isMine = myAgentId === agent.id
   const isOwnAgency = ownAgencyId === agent.id
-  // WhatsApp / call / email / website only after the pilgrim connects (or for the agency itself)
-  const showContacts = isMine || isOwnAgency
+  // WhatsApp only after the pilgrim connects (or for the agency itself). Everything else is public.
+  const showWhatsapp = isMine || isOwnAgency
+  const hasContacts = hasWhatsapp || Boolean(agent.phone || agent.email || agent.website)
+  const licence = extras?.licence_number || agent.license_number
+  const officeAddress = extras?.office_address
+  const openMap = () => {
+    if (!officeAddress) return
+    Linking.openURL(`https://maps.google.com/?q=${encodeURIComponent(officeAddress)}`).catch(() => undefined)
+  }
   const linkedElsewhere = Boolean(myAgentId && myAgentId !== agent.id)
   const since = agent.created_at
     ? new Date(agent.created_at).toLocaleDateString(i18n.language || "en", { month: "long", year: "numeric" })
@@ -225,16 +239,22 @@ export default function AgentProfileScreen() {
           </View>
         )}
 
-        {/* Contacts: shown once the pilgrim has connected with this agency */}
-        {showContacts ? <View style={styles.contactSection}>
+        {/* Contacts: open to everyone. WhatsApp appears once the pilgrim connects. */}
+        {hasContacts ? <View style={styles.contactSection}>
           <Text style={[styles.cardTitle, { color: theme.text, marginHorizontal: 16, marginBottom: 12 }]}>
             {t("agentContact")}
           </Text>
-          {hasWhatsapp ? (
+          {hasWhatsapp && showWhatsapp ? (
             <TouchableOpacity style={styles.whatsappBtn} onPress={() => contact("whatsapp")}>
               <Ionicons name="logo-whatsapp" size={22} color="#fff" />
               <Text style={styles.whatsappBtnText}>{t("agentWhatsapp")}</Text>
             </TouchableOpacity>
+          ) : hasWhatsapp && !viewerIsAgency ? (
+            <View style={[styles.lockedRow, { borderColor: theme.border }]}>
+              <Ionicons name="logo-whatsapp" size={18} color="#25D366" />
+              <Text style={[styles.lockedText, { color: theme.textSecondary }]}>{t("agentWhatsappAfterConnect")}</Text>
+              <Ionicons name="lock-closed-outline" size={15} color={theme.textSecondary} />
+            </View>
           ) : null}
           <View style={styles.contactRow}>
             {agent.phone ? (
@@ -258,14 +278,6 @@ export default function AgentProfileScreen() {
           ) : null}
         </View> : null}
 
-        {/* Other agencies: contacts are only for connected pilgrims */}
-        {viewerIsAgency && !isOwnAgency ? (
-          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-            <Text style={[styles.bioText, { color: theme.textSecondary }]}>{t("agentContactsForPilgrims")}</Text>
-          </View>
-        ) : null}
-
-
         {isMine && myChecklist ? (
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <Text style={[styles.cardTitle, { color: theme.text }]}>{t("chkMyTitle")}</Text>
@@ -281,9 +293,35 @@ export default function AgentProfileScreen() {
             <Text style={[styles.cardTitle, { color: theme.text }]}>{t("agentAbout")}</Text>
             <Text style={[styles.bioText, { color: theme.textSecondary }]}>{agent.description}</Text>
           </View>
+        ) : isOwnAgency ? (
+          // The agency sees its own empty "About": invite it to write one.
+          <TouchableOpacity
+            style={[styles.card, styles.aboutPrompt]}
+            onPress={() => router.push({ pathname: "/agent/dashboard", params: { focus: "about" } } as any)}
+            accessibilityRole="button"
+          >
+            <Text style={[styles.cardTitle, { color: NAVY }]}>{t("agentAboutAddTitle")}</Text>
+            <Text style={[styles.bioText, { color: NAVY }]}>{t("agentAboutAddBody")}</Text>
+            <Text style={styles.aboutPromptBtn}>{t("agentAboutAddBtn")} →</Text>
+          </TouchableOpacity>
         ) : null}
 
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          {officeAddress ? (
+            <TouchableOpacity style={styles.detailRow} onPress={openMap} accessibilityRole="link">
+              <Ionicons name="location-outline" size={16} color={GOLD} />
+              <Text style={[styles.detailText, { color: theme.text, textDecorationLine: "underline" }]}>{officeAddress}</Text>
+            </TouchableOpacity>
+          ) : null}
+          {licence ? (
+            <View style={styles.detailRow}>
+              <Ionicons name="document-text-outline" size={16} color={GOLD} />
+              <Text style={[styles.detailText, { color: theme.text }]}>
+                {t("agentLicence")}: {licence}
+                {extras?.licence_authority ? ` (${extras.licence_authority})` : ""}
+              </Text>
+            </View>
+          ) : null}
           {agent.cities.length ? (
             <View style={styles.detailRow}>
               <Ionicons name="business-outline" size={16} color={GOLD} />
@@ -364,6 +402,10 @@ const styles = StyleSheet.create({
   code: { fontWeight: "bold", letterSpacing: 1 },
   cardTitle: { fontSize: 15, fontWeight: "bold", marginBottom: 12 },
   bioText: { fontSize: 13, lineHeight: 20 },
+  lockedRow: { flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 16, marginBottom: 10, borderWidth: 1, borderStyle: "dashed", borderRadius: 25, paddingVertical: 12, paddingHorizontal: 16 },
+  lockedText: { flex: 1, fontSize: 13, fontWeight: "600" },
+  aboutPrompt: { backgroundColor: "#FBF3DF", borderColor: GOLD, borderWidth: 1.5 },
+  aboutPromptBtn: { color: NAVY, fontWeight: "800", fontSize: 14, marginTop: 8 },
   detailRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 8 },
   detailText: { fontSize: 14, flexShrink: 1 },
 })

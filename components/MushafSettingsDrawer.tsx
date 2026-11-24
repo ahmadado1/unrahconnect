@@ -31,6 +31,7 @@ import Animated, {
 } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { usePremium } from "@/lib/premium"
+import { PALETTES, type PageDesign, type ReaderTheme } from "@/lib/mushafReader"
 
 const NAVY = "#1E3A5F"
 const GOLD = "#C9A84C"
@@ -466,7 +467,97 @@ export function MushafFontSection({
   )
 }
 
+/** Reader colours: Classic, Sepia, Night, Auto (follows the phone's light/dark setting). */
+export function MushafThemeSection({ theme, onSelect }: { theme: ReaderTheme; onSelect: (theme: ReaderTheme) => void }) {
+  const { t } = useTranslation()
+  const options: { id: ReaderTheme; label: string }[] = [
+    { id: "classic", label: t("mushafThemeClassic") },
+    { id: "sepia", label: t("mushafThemeSepia") },
+    { id: "night", label: t("mushafThemeNight") },
+    { id: "auto", label: t("mushafThemeAuto") },
+  ]
+  return (
+    <MushafSettingsSection title={t("mushafThemeSection")}>
+      <View style={styles.themeRow}>
+        {options.map(option => {
+          const selected = option.id === theme
+          const pal = option.id === "auto" ? PALETTES.classic : PALETTES[option.id]
+          return (
+            <Pressable
+              key={option.id}
+              onPress={() => onSelect(option.id)}
+              style={styles.themeItem}
+              accessibilityRole="radio"
+              accessibilityState={{ selected }}
+              accessibilityLabel={option.label}
+            >
+              <View style={[styles.themeSwatch, { backgroundColor: pal.page }, selected && styles.themeSwatchOn]}>
+                {option.id === "auto" ? <View style={[styles.themeHalf, { backgroundColor: PALETTES.night.page }]} /> : null}
+                <Text style={[styles.themeMark, { color: option.id === "auto" ? PALETTES.classic.ink : pal.ink }]}>بِسۡمِ</Text>
+              </View>
+              <Text style={[styles.themeLabel, selected && { color: GOLD }]} numberOfLines={1}>{option.label}</Text>
+            </Pressable>
+          )
+        })}
+      </View>
+    </MushafSettingsSection>
+  )
+}
+
+/** Ornate (arabesque frame, special opening pages) or Simple (thin gold lines). */
+export function MushafPageDesignSection({ design, onSelect }: { design: PageDesign; onSelect: (design: PageDesign) => void }) {
+  const premiumLook = usePremiumLook()
+  const { t } = useTranslation()
+  const { row, textAlign } = useDrawerLayout()
+  const options: { id: PageDesign; icon: keyof typeof Ionicons.glyphMap; label: string; note: string }[] = [
+    { id: "ornate", icon: "color-palette-outline", label: t("mushafDesignOrnate"), note: t("mushafDesignOrnateNote") },
+    { id: "simple", icon: "square-outline", label: t("mushafDesignSimple"), note: t("mushafDesignSimpleNote") },
+  ]
+  return (
+    <MushafSettingsSection title={t("mushafDesignSection")}>
+      {options.map(option => {
+        const selected = option.id === design
+        return (
+          <Pressable
+            key={option.id}
+            onPress={() => onSelect(option.id)}
+            style={[styles.option, premiumLook && P.option, styles.modeOption, selected && styles.optionSelected, selected && premiumLook && P.optionSelected]}
+            accessibilityRole="radio"
+            accessibilityState={{ selected }}
+            accessibilityLabel={`${option.label}, ${option.note}`}
+          >
+            <View style={[styles.optionTop, { flexDirection: row }]}>
+              <Ionicons name={option.icon} size={20} color={GOLD} />
+              <View style={styles.optionLabels}>
+                <Text style={[styles.optionLabel, premiumLook && P.optionLabel, { textAlign }]}>{option.label}</Text>
+                <Text style={[styles.optionNote, { textAlign }]}>{option.note}</Text>
+              </View>
+              <Ionicons name={selected ? "checkmark-circle" : "ellipse-outline"} size={22} color={selected ? GOLD : "rgba(255,255,255,0.3)"} />
+            </View>
+          </Pressable>
+        )
+      })}
+    </MushafSettingsSection>
+  )
+}
+
 const styles = StyleSheet.create({
+  themeRow: { flexDirection: "row", gap: 8 },
+  themeItem: { flex: 1, alignItems: "center", gap: 6 },
+  themeSwatch: {
+    width: "100%",
+    height: 54,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.2)",
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  themeSwatchOn: { borderWidth: 2.5, borderColor: GOLD },
+  themeHalf: { position: "absolute", right: 0, top: 0, bottom: 0, width: "50%" },
+  themeMark: { fontSize: 18 },
+  themeLabel: { color: "rgba(255,255,255,0.8)", fontSize: 12, fontWeight: "600" },
   backdrop: {
     backgroundColor: "rgba(0,0,0,0.45)",
   },

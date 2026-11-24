@@ -20,6 +20,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router"
 import { StatusBar } from "expo-status-bar"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
+import AgencyAboutCard from "@/app/components/AgencyAboutCard"
 import { ActivityIndicator, Linking, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native"
 import TouchableOpacity from "@/app/components/AppPressable"
 import AgentEarningsCard from "@/app/components/AgentEarningsCard"
@@ -73,11 +74,15 @@ export default function AgentDashboard() {
   const { focus } = useLocalSearchParams<{ focus?: string }>()
   const scrollRef = useRef<ScrollView>(null)
   const [announceY, setAnnounceY] = useState<number | null>(null)
+  const [aboutY, setAboutY] = useState<number | null>(null)
   useEffect(() => {
     if (focus === "announce" && announceY !== null) {
       setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, announceY - 12), animated: true }), 250)
     }
-  }, [focus, announceY])
+    if (focus === "about" && aboutY !== null) {
+      setTimeout(() => scrollRef.current?.scrollTo({ y: Math.max(0, aboutY - 12), animated: true }), 250)
+    }
+  }, [focus, announceY, aboutY])
 
   // ─── Load everything each time the screen opens ────────────────────────────
   useFocusEffect(
@@ -196,6 +201,13 @@ export default function AgentDashboard() {
       <ScrollView ref={scrollRef} keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets showsVerticalScrollIndicator={false}>
         {/* ─── Application not finished (details/documents missing, or more info asked) ─── */}
         <AgentApplyBanner style={{ marginHorizontal: 16, marginTop: 12, marginBottom: 12 }} />
+
+        {/* ─── About the agency (public profile). Gold and open when still empty. ─── */}
+        {agent.verified ? (
+          <View onLayout={e => setAboutY(e.nativeEvent.layout.y)}>
+            <AgencyAboutCard agent={agent} onSaved={setAgent} style={{ marginHorizontal: 16, marginBottom: 12 }} />
+          </View>
+        ) : null}
 
         {/* ─── Status card ─────────────────────────────────────────────── */}
         <View
