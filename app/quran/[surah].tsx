@@ -1385,17 +1385,41 @@ export default function SurahScreen() {
   lastPageRef.current = currentPage
   const viewModeRef = useRef(viewMode)
   viewModeRef.current = viewMode
+  // Last Read must name the surah actually on screen: in the Mushaf the reader can turn from
+  // Al-Baqarah into Al-Imran without leaving this screen, so the page decides the surah and ayah.
+  const lastReadEntry = useCallback(
+    async (mode: QuranReadMode, page: number, routeSurah: number, routeName: string, routeArabic: string) => {
+      if (mode === "mushaf" && page > 0) {
+        const first = await getFirstVerseOnPage(page).catch(() => null)
+        if (first && first.surah !== routeSurah) {
+          const meta = getSurahMeta(first.surah)
+          return {
+            surahNumber: first.surah,
+            englishName: meta?.englishName ?? "",
+            arabicName: meta?.arabicName ?? "",
+            ayah: first.ayah,
+            page,
+            mode,
+          }
+        }
+        if (first) return { surahNumber: routeSurah, englishName: routeName, arabicName: routeArabic, ayah: first.ayah, page, mode }
+      }
+      return {
+        surahNumber: routeSurah,
+        englishName: routeName,
+        arabicName: routeArabic,
+        ayah: lastAyahRef.current || 1,
+        page: mode === "mushaf" ? page : undefined,
+        mode,
+      }
+    },
+    [],
+  )
+
   useEffect(() => {
     if (loading || !Number(surah)) return
     const timer = setTimeout(() => {
-      void recordQuranLastRead({
-        surahNumber: Number(surah),
-        englishName: String(name ?? ""),
-        arabicName: String(arabicName ?? ""),
-        ayah: lastAyahRef.current || 1,
-        page: viewMode === "mushaf" ? currentPage : undefined,
-        mode: viewMode,
-      })
+      void lastReadEntry(viewMode, currentPage, Number(surah), String(name ?? ""), String(arabicName ?? "")).then(recordQuranLastRead)
     }, 1500)
     return () => clearTimeout(timer)
   }, [loading, surah, name, arabicName, viewMode, currentPage, visibleVerseNumber])
@@ -1403,14 +1427,9 @@ export default function SurahScreen() {
   useEffect(() => {
     const sub = AppState.addEventListener("change", next => {
       if (next !== "background" || !Number(surah)) return
-      void recordQuranLastRead({
-        surahNumber: Number(surah),
-        englishName: String(name ?? ""),
-        arabicName: String(arabicName ?? ""),
-        ayah: lastAyahRef.current || 1,
-        page: viewModeRef.current === "mushaf" ? lastPageRef.current : undefined,
-        mode: viewModeRef.current,
-      })
+      void lastReadEntry(viewModeRef.current, lastPageRef.current, Number(surah), String(name ?? ""), String(arabicName ?? "")).then(
+        recordQuranLastRead,
+      )
     })
     return () => sub.remove()
   }, [surah, name, arabicName])
@@ -1423,14 +1442,9 @@ export default function SurahScreen() {
       const capturedArabic = String(arabicName ?? "")
       return () => {
         if (!capturedSurah) return
-        void recordQuranLastRead({
-          surahNumber: capturedSurah,
-          englishName: capturedName,
-          arabicName: capturedArabic,
-          ayah: lastAyahRef.current || 1,
-          page: viewModeRef.current === "mushaf" ? lastPageRef.current : undefined,
-          mode: viewModeRef.current,
-        })
+        void lastReadEntry(viewModeRef.current, lastPageRef.current, capturedSurah, capturedName, capturedArabic).then(
+          recordQuranLastRead,
+        )
         const ayah = lastAyahRef.current || 1
         if (capturedSurah === AL_KAHF_SURAH_NUMBER) {
           void saveKahfWeeklyProgress({

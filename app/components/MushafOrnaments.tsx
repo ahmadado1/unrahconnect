@@ -305,8 +305,10 @@ export type OpeningGeometry = { x: number; y: number; w: number; h: number }
 /** Inside of the oval where the text goes (a little narrower and shorter than the oval). */
 export function openingTextBox(W: number, H: number): OpeningGeometry {
   const g = openingLayout(W, H)
-  const w = g.rx * 2 * 0.84
-  const h = g.ry * 2 * 0.78
+  // Narrower and shorter than the oval: at the top and bottom lines the oval is still wider
+  // than the text (ellipse width at 62% height ≈ 78% of its full width).
+  const w = g.rx * 2 * 0.72
+  const h = g.ry * 2 * 0.62
   return { x: g.ecx - w / 2, y: g.ecy - h / 2, w, h }
 }
 
