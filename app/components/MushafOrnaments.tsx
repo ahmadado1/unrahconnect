@@ -404,3 +404,59 @@ export function OpeningFrame({
     </View>
   )
 }
+
+// ─── verse-by-verse mode ────────────────────────────────────────────────────
+/** Ayah number in a gold ring with small rays, like the Mushaf markers. */
+export function AyahMedallion({ n, p, size = 34 }: { n: number; p: ReaderPalette; size?: number }) {
+  const c = size / 2
+  const rays = Array.from({ length: 16 }, (_, i) => {
+    const a = (i * Math.PI * 2) / 16
+    const outer = c - 1.5
+    const inner = c - 4.5
+    return `M${r1(c + Math.cos(a) * outer)} ${r1(c + Math.sin(a) * outer)} L${r1(c + Math.cos(a) * inner)} ${r1(c + Math.sin(a) * inner)}`
+  }).join(" ")
+  return (
+    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+      <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
+        <Circle cx={c} cy={c} r={c - 1} fill={p.badgeBg} stroke={p.gold} strokeWidth={1.4} />
+        <Path d={rays} stroke={p.gold} strokeWidth={1} />
+        <Circle cx={c} cy={c} r={c - 6} fill="none" stroke={p.gold} strokeWidth={1.1} />
+      </Svg>
+      <Text style={{ color: p.badgeText, fontSize: n > 99 ? 10 : 12, fontWeight: "700" }}>{n}</Text>
+    </View>
+  )
+}
+
+/** Arabesque band used behind the surah header in verse-by-verse mode. */
+export function OrnateBandBackground({ width, height, p, idKey }: { width: number; height: number; p: ReaderPalette; idKey: string }) {
+  if (width <= 0 || height <= 0) return null
+  const id = `vb${idKey}`
+  const rid = `vr${idKey}`
+  return (
+    <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
+      <Defs>
+        <PanelPattern id={id} p={p} s={26} />
+        <BandPattern id={rid} p={p} s={14} />
+      </Defs>
+      <Rect x={0} y={0} width={width} height={height} fill={`url(#${id})`} />
+      {/* Calm the pattern so the text and buttons stay easy to read */}
+      <Rect x={0} y={0} width={width} height={height} fill={p.band} opacity={0.72} />
+      <Rect x={0} y={height - 16} width={width} height={14} fill={`url(#${rid})`} />
+      <Path d={`M0 ${height - 17} H${width}`} stroke={p.gold} strokeWidth={1.2} />
+      <Path d={`M0 ${height - 1} H${width}`} stroke={p.gold} strokeWidth={1.2} />
+    </Svg>
+  )
+}
+
+/** Surah name in a cusped gold-edged label. */
+export function SurahNameLabel({ text, p, width = 230, height = 52, fontFamily }: { text: string; p: ReaderPalette; width?: number; height?: number; fontFamily?: string }) {
+  return (
+    <View style={{ width, height, alignItems: "center", justifyContent: "center" }}>
+      <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
+        <Path d={cuspPath(1, 1, width - 2, height - 2)} fill={p.labBg} stroke={p.gold} strokeWidth={1.6} />
+        <Path d={cuspPath(6, 5, width - 12, height - 10)} fill="none" stroke={p.gold} strokeWidth={0.6} />
+      </Svg>
+      <Text numberOfLines={1} adjustsFontSizeToFit style={{ color: p.label, fontSize: 24, fontFamily, paddingHorizontal: 34 }}>{text}</Text>
+    </View>
+  )
+}

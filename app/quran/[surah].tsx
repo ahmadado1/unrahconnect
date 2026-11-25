@@ -43,7 +43,10 @@ import {
 } from "@/lib/mushafReader"
 import {
   ArabesqueFrame,
+  AyahMedallion,
   CuspLabel,
+  OrnateBandBackground,
+  SurahNameLabel,
   FRAME_BAND,
   FRAME_INSET,
   OpeningFrame,
@@ -959,6 +962,8 @@ function MushafView({
             ref={turnerRef}
             currentPage={currentPage}
             width={SCREEN_WIDTH}
+            paper={pal.page}
+            dark={pal.dark}
             onPageChange={page => {
               Haptics.selectionAsync().catch(() => {})
               setCurrentPage(page)
@@ -1069,6 +1074,8 @@ type VerseRowProps = {
   /** First ayah of a new Mushaf page: show "Page N" above it. */
   newPage: number | null
   pageLabel: string
+  /** Reader colours (same as the Mushaf) */
+  pal: ReaderPalette
 }
 
 const VerseRow = memo(function VerseRow({
@@ -1093,21 +1100,22 @@ const VerseRow = memo(function VerseRow({
   copyLabel,
   newPage,
   pageLabel,
+  pal,
 }: VerseRowProps) {
   return (
     <>
     {newPage ? (
       <View style={styles.pageDivider}>
         <View style={[styles.pageDividerLine, { backgroundColor: borderColor }]} />
-        <Text style={[styles.pageDividerText, { color: gold }]}>{pageLabel}</Text>
+        <CuspLabel width={96} height={24} p={pal} text={pageLabel} />
         <View style={[styles.pageDividerLine, { backgroundColor: borderColor }]} />
       </View>
     ) : null}
     <View style={[styles.verseCard, { backgroundColor: cardColor, borderColor }, isCurrent && styles.verseCardPlaying]}>
+      {/* Thin inner gold line, like the frame of a Mushaf page */}
+      <View pointerEvents="none" style={[styles.verseInnerLine, { borderColor }]} />
       <View style={styles.verseTop}>
-        <View style={styles.verseBadge}>
-          <Text style={styles.verseBadgeText}>{verse.number}</Text>
-        </View>
+        <AyahMedallion n={verse.number} p={pal} />
         <View style={styles.verseActions}>
           {/* ▶ Listen to this ayah */}
           <TouchableOpacity onPress={() => onPlay(verse.number)} hitSlop={8} accessibilityLabel={playLabel}>
@@ -1133,7 +1141,11 @@ const VerseRow = memo(function VerseRow({
       <Text style={arabicStyle}>{arabicText}</Text>
       {verse.translation ? (
         <>
-          <View style={styles.verseDivider} />
+          <View style={styles.verseDividerRow}>
+            <View style={[styles.verseDividerLine, { backgroundColor: borderColor }]} />
+            <View style={[styles.verseDividerDot, { backgroundColor: gold }]} />
+            <View style={[styles.verseDividerLine, { backgroundColor: borderColor }]} />
+          </View>
           <Text style={[styles.verseTranslation, { color: translationColor, fontSize: translationSize, lineHeight: Math.round(translationSize * 1.65) }]}>{verse.translation}</Text>
         </>
       ) : null}
@@ -1185,10 +1197,13 @@ export default function SurahScreen() {
   // Read (verse) mode uses the same font as the Mushaf (Madinah font → Amiri Quran, see verseModeFont)
   // and the same text size setting.
   const verseFont = verseModeFont(mushafFont)
+  // Reader colours (Classic / Sepia / Night / Auto): shared by Mushaf and verse-by-verse mode.
+  const reader = useMushafReader(isDark)
+  const rp = reader.palette
   const verseMetrics = mushafFontMetrics(verseFont, fontSize - 2)
   // Same ink as the Mushaf page (soft navy-black, not pure black). Dark mode uses the light theme text.
   const verseTextStyle = {
-    color: isDark ? theme.text : MUSHAF_INK.color,
+    color: rp.ink,
     fontFamily: verseFont.family,
     fontSize: verseMetrics.fontSize,
     lineHeight: Math.round(verseMetrics.fontSize * Math.max(1.9, verseFont.lineHeight)),
@@ -1264,7 +1279,7 @@ export default function SurahScreen() {
   const [surahInfoOpen, setSurahInfoOpen] = useState(false)
   /** Surah shown in "About this surah" (the reader can be on another surah's page). */
   const [infoSurah, setInfoSurah] = useState<number | null>(null)
-  const reader = useMushafReader(isDark)
+  const [headerSize, setHeaderSize] = useState({ w: 0, h: 0 })
 
   const initialLang = normalizeReadLanguage(i18n.language)
 
@@ -1918,10 +1933,11 @@ const fetchWithRetry = async (url: string, retries = 3): Promise<Response> => {
         isBookmarked={bookmarked.has(item.number)}
         arabicStyle={useQpcHere && item.qpc ? qpcArabicStyle : verseArabicStyle}
         arabicText={useQpcHere && item.qpc ? item.qpc : item.text}
-        cardColor={theme.card}
-        borderColor={theme.border}
-        gold={theme.gold}
-        translationColor={theme.textSecondary}
+        cardColor={rp.labBg}
+        borderColor={`${rp.gold}66`}
+        gold={rp.gold}
+        translationColor={rp.dark ? "rgba(243,237,223,0.78)" : "#4A4A4A"}
+        pal={rp}
         translationSize={translationSize}
         playLabel={playLabel}
         onPlay={handleVersePlay}
@@ -1931,7 +1947,7 @@ const fetchWithRetry = async (url: string, retries = 3): Promise<Response> => {
         onCopy={handleCopyVerse}
         copyLabel={t("copyAyah", { defaultValue: "Copy ayah" })}
         newPage={newPage}
-        pageLabel={t("quranPage", { number: newPage ?? 0 })}
+        pageLabel={toArabicIndic(newPage ?? 0)}
       />
     )
   }
@@ -1960,7 +1976,7 @@ const fetchWithRetry = async (url: string, retries = 3): Promise<Response> => {
   return (
   <GestureHandlerRootView style={styles.screen}>
   <Reanimated.View
-    style={[styles.screen, { backgroundColor: theme.background }]}
+    style={[styles.screen, { backgroundColor: viewMode === "mushaf" ? theme.background : rp.page }]}
     entering={expandFromCard ? ZoomIn.duration(380) : FadeIn.duration(160)}
   >
     <Stack.Screen
@@ -2028,7 +2044,14 @@ const fetchWithRetry = async (url: string, retries = 3): Promise<Response> => {
       />
     ) : (
       <>
-        <View style={[styles.header, { paddingTop: insets.top }]}>
+        <View
+          style={[styles.header, { paddingTop: insets.top, backgroundColor: rp.band, paddingBottom: 30 }]}
+          onLayout={e => {
+            const { width: w, height: h } = e.nativeEvent.layout
+            setHeaderSize(prev => (Math.abs(prev.w - w) < 1 && Math.abs(prev.h - h) < 1 ? prev : { w, h }))
+          }}
+        >
+          <OrnateBandBackground width={headerSize.w} height={headerSize.h} p={rp} idKey={`v${surah}`} />
           <View style={styles.headerTop}>
             <TouchableOpacity onPress={() => router.back()} style={styles.backBtn}>
               <Ionicons name="chevron-back" size={22} color="#fff" />
@@ -2059,9 +2082,13 @@ const fetchWithRetry = async (url: string, retries = 3): Promise<Response> => {
               </TouchableOpacity>
             </View>
           </View>
-          <Text style={[styles.headerArabic, fontsLoaded && { fontFamily: "ScheherazadeNew_700Bold" }]}>
-            {arabicName}
-          </Text>
+          <View style={styles.headerLabelWrap}>
+            <SurahNameLabel
+              text={String(arabicName || "")}
+              p={rp}
+              fontFamily={fontsLoaded ? "ScheherazadeNew_700Bold" : undefined}
+            />
+          </View>
           <Text style={styles.headerEnglish}>{name}</Text>
           <Text style={styles.headerMeta}>
             {t("quranSurahMeta", {
@@ -2150,11 +2177,12 @@ const fetchWithRetry = async (url: string, retries = 3): Promise<Response> => {
                 reciter={getVerseReciter(reciterId)}
               />
               {Number(surah) === 9 ? null : (
-                <View style={[styles.bismillahCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-                  <Text style={[styles.bismillahText, fontsLoaded && { fontFamily: verseFont.family }, { color: isDark ? theme.text : MUSHAF_INK.color }]}>
+                <View style={[styles.bismillahCard, { backgroundColor: rp.labBg, borderColor: rp.gold }]}>
+                  <View pointerEvents="none" style={[styles.verseInnerLine, { borderColor: `${rp.gold}88` }]} />
+                  <Text style={[styles.bismillahText, fontsLoaded && { fontFamily: verseFont.family }, { color: rp.ink }]}>
                     بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
                   </Text>
-                  <Text style={[styles.bismillahTranslation, { color: theme.textSecondary }]}>
+                  <Text style={[styles.bismillahTranslation, { color: rp.dark ? "rgba(243,237,223,0.7)" : "#6B6B6B" }]}>
                     {t("bismillahMeaning", { defaultValue: "In the name of Allah, the Most Gracious, the Most Merciful" })}
                   </Text>
                 </View>
@@ -2164,7 +2192,7 @@ const fetchWithRetry = async (url: string, retries = 3): Promise<Response> => {
             ListFooterComponent={
               <View style={styles.footer}>
                 <View style={styles.footerLine} />
-                <Text style={[styles.footerText, { color: theme.textSecondary }]}>End of {name}</Text>
+                <Text style={[styles.footerText, { color: rp.meta }]}>End of {name}</Text>
                 <View style={styles.footerLine} />
               </View>
             }
@@ -2277,9 +2305,9 @@ const fetchWithRetry = async (url: string, retries = 3): Promise<Response> => {
     }}
   />
   <MushafSettingsDrawer visible={settingsOpen} onClose={closeSettings}>
+    <MushafThemeSection theme={reader.prefs.theme} onSelect={reader.setTheme} />
     {viewMode === "mushaf" ? (
       <>
-        <MushafThemeSection theme={reader.prefs.theme} onSelect={reader.setTheme} />
         <MushafPageDesignSection design={reader.prefs.design} onSelect={reader.setDesign} />
         <MushafPageTurnSection turn={reader.prefs.turn} onSelect={reader.setTurn} />
       </>
@@ -2365,14 +2393,19 @@ const styles = StyleSheet.create({
   backText: { color: "rgba(255,255,255,0.6)", fontSize: 14 },
   headerArabic: { fontSize: 32, color: "#C9A84C", textAlign: "center", marginBottom: 4 },
   headerEnglish: { fontSize: 18, fontWeight: "bold", color: "#fff", textAlign: "center", marginBottom: 4 },
-  headerMeta: { fontSize: 12, color: "rgba(255,255,255,0.5)", textAlign: "center" },
+  headerMeta: { fontSize: 12, color: "rgba(255,255,255,0.75)", textAlign: "center" },
   loadingContainer: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16 },
   loadingText: { fontSize: 14 },
   readList: { padding: 16, paddingBottom: 100, gap: 12 },
-  bismillahCard: { borderRadius: 16, padding: 20, alignItems: "center", borderWidth: 0.5, marginBottom: 4 },
+  bismillahCard: { borderRadius: 16, padding: 20, alignItems: "center", borderWidth: 1.2, marginBottom: 4 },
+  verseInnerLine: { position: "absolute", top: 4, left: 4, right: 4, bottom: 4, borderWidth: 0.6, borderRadius: 12 },
+  verseDividerRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 12 },
+  verseDividerLine: { flex: 1, height: 1 },
+  verseDividerDot: { width: 6, height: 6, transform: [{ rotate: "45deg" }] },
+  headerLabelWrap: { alignItems: "center", marginBottom: 6 },
   bismillahText: { fontSize: 26, textAlign: "center", marginBottom: 8 },
   bismillahTranslation: { fontSize: 14, textAlign: "center", lineHeight: 21 },
-  verseCard: { borderRadius: 16, padding: 16, borderWidth: 0.5 },
+  verseCard: { borderRadius: 16, padding: 18, borderWidth: 1 },
   verseCardPlaying: { borderColor: "#C9A84C", borderWidth: 1.5, backgroundColor: "rgba(201,168,76,0.08)" },
   verseActions: { flexDirection: "row", alignItems: "center", gap: 14 },
   playerBar: { position: "absolute", left: 12, right: 12, flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: "#1E3A5F", borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10, shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 8 },
