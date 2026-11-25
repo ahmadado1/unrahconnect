@@ -16,6 +16,7 @@ import {
   goalStats,
   goalStatusLine,
   loadGoals,
+  markGoalReadUpTo,
   MAX_GOALS,
   startGoal,
   type DailyTime,
@@ -145,6 +146,14 @@ export default function QuranGoalSheet({ visible, onClose, surah, page, onStarte
     onClose()
   }
 
+  // "I've read up to this page": fixes pages the automatic count missed.
+  const markUpTo = async (goal: QuranGoal, upTo: number) => {
+    const { finished, doneToday } = await markGoalReadUpTo(goal.id, upTo)
+    void scheduleQuranGoalReminders()
+    setGoals(await loadGoals())
+    if (finished.length || doneToday.length) Alert.alert(t("qgDoneTitle"), finished.length ? t("qgDoneBody") : t("qgD_doneBody", { goal: goalLabel(goal, t) }))
+  }
+
   const continueGoal = async (goal: QuranGoal) => {
     const href = await goalReaderHref(goal)
     onClose()
@@ -229,6 +238,12 @@ export default function QuranGoalSheet({ visible, onClose, surah, page, onStarte
                           <Ionicons name="arrow-forward" size={14} color={NAVY} />
                         </TouchableOpacity>
                       </View>
+                    ) : null}
+                    {!s.finished && page && page >= goal.startPage && page <= goal.endPage ? (
+                      <TouchableOpacity style={styles.markBtn} onPress={() => void markUpTo(goal, page)} accessibilityRole="button">
+                        <Ionicons name="checkmark-done-outline" size={15} color={GOLD} />
+                        <Text style={[styles.markText, { color: theme.textSecondary }]}>{t("qgMarkUpTo", { page })}</Text>
+                      </TouchableOpacity>
                     ) : null}
                   </View>
                 )
@@ -388,6 +403,8 @@ const styles = StyleSheet.create({
   secondaryBtn: { borderWidth: 1.2, borderColor: GOLD, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 8 },
   secondaryText: { color: GOLD, fontWeight: "800" },
   linkBtn: { alignItems: "center", paddingVertical: 10 },
+  markBtn: { flexDirection: "row", alignItems: "center", gap: 6, paddingTop: 10 },
+  markText: { fontSize: 13, fontWeight: "600", textDecorationLine: "underline" },
   link: { color: GOLD, fontWeight: "700" },
   linkDanger: { color: "#C0392B", fontWeight: "700" },
 })

@@ -51,7 +51,11 @@ export type QuranGoal = {
   completedAt?: string
   /** Set = a daily goal (read this surah every day) */
   daily?: DailyState
+  /** Where the reader last was inside this goal: "Continue" opens exactly here. */
+  lastSpot?: GoalSpot
 }
+
+export type GoalSpot = { page: number; surah: number; ayah?: number; at: string }
 
 /** Most goals at the same time. */
 export const MAX_GOALS = 5
@@ -296,6 +300,50 @@ export async function markPagesRead(
   const sorted = sortGoals(next)
   await save(sorted)
   return { goals: sorted, finished, doneToday }
+}
+
+/**
+ * Remember where the user is reading (called by the reader, a few seconds after the page or
+ * verse on screen changes). Saved on every running goal that contains the page, so
+ * "Continue" opens exactly there, not at the first page that was not counted.
+ */
+export async function recordGoalSpot(spot: { page: number; surah: number; ayah?: number }) {
+  if (!Number.isInteger(spot.page) || spot.page < 1 || spot.page > MUSHAF_PAGES) return
+  const goals = await loadGoals()
+  let changed = false
+  const next = goals.map(goal => {
+    if (goal.completedAt || spot.page < goal.startPage || spot.page > goal.endPage) return goal
+    const last = goal.lastSpot
+    if (last && last.page === spot.page && last.surah === spot.surah && last.ayah === spot.ayah) return goal
+    changed = true
+    return { ...goal, lastSpot: { page: spot.page, surah: spot.surah, ayah: spot.ayah, at: new Date().toISOString() } }
+  })
+  if (changed) await save(next)
+}
+
+/**
+ * "I've read up to here": marks every page of the goal from its first page up to `upTo` as
+ * read (for pages the automatic count missed). Daily goals: today's pages.
+ */
+export async function markGoalReadUpTo(goalId: string, upTo: number) {
+  const goal = (await loadGoals()).find(g => g.id === goalId)
+  if (!goal) return { goals: await loadGoals(), finished: [], doneToday: [] }
+  const end = Math.min(goal.endPage, Math.max(goal.startPage, Math.round(upTo)))
+  const pages: number[] = []
+  for (let p = goal.startPage; p <= end; p++) pages.push(p)
+  return markPagesRead(pages)
+}
+
+/** Where "Continue" should open: the last spot inside the goal, else the first unread page. */
+export function goalResumeSpot(goal: QuranGoal): { page: number; surah?: number; ayah?: number } {
+  const s = goalStats(goal)
+  const last = goal.lastSpot
+  // A daily goal starts again from its first page each new day.
+  const fresh = goal.daily && last && dayKey(new Date(last.at)) !== dayKey()
+  if (last && !fresh && last.page >= goal.startPage && last.page <= goal.endPage) {
+    return { page: last.page, surah: last.surah, ayah: last.ayah }
+  }
+  return { page: s.nextPage }
 }
 
 export type GoalStats = {

@@ -2830,5 +2830,6 @@
   "agencyAboutCitiesLabel": "Villes desservies (séparées par une virgule)",
   "agencyAboutYearsLabel": "Années d'expérience",
   "agencyAboutSave": "Enregistrer",
-  "agencyAboutSaved": "Enregistré. Les pèlerins le voient sur votre profil."
+  "agencyAboutSaved": "Enregistré. Les pèlerins le voient sur votre profil.",
+  "qgMarkUpTo": "J'ai lu jusqu'à la page {{page}} : marquer comme lu"
 }

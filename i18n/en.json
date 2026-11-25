@@ -2830,5 +2830,6 @@
   "agencyAboutCitiesLabel": "Cities you serve (comma between them)",
   "agencyAboutYearsLabel": "Years of experience",
   "agencyAboutSave": "Save",
-  "agencyAboutSaved": "Saved. Pilgrims can see it on your profile."
+  "agencyAboutSaved": "Saved. Pilgrims can see it on your profile.",
+  "qgMarkUpTo": "I've read up to page {{page}}: mark as read"
 }

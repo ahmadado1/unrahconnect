@@ -2840,5 +2840,6 @@
   "agencyAboutCitiesLabel": "المدن التي تخدمونها (بينها فاصلة)",
   "agencyAboutYearsLabel": "سنوات الخبرة",
   "agencyAboutSave": "حفظ",
-  "agencyAboutSaved": "تم الحفظ. يمكن للمعتمرين رؤيته في ملفك."
+  "agencyAboutSaved": "تم الحفظ. يمكن للمعتمرين رؤيته في ملفك.",
+  "qgMarkUpTo": "قرأت حتى الصفحة {{page}}: علّمها كمقروءة"
 }

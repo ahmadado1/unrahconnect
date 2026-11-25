@@ -2828,5 +2828,6 @@
   "agencyAboutCitiesLabel": "যে শহরগুলোতে সেবা দেন (কমা দিয়ে)",
   "agencyAboutYearsLabel": "অভিজ্ঞতা (বছর)",
   "agencyAboutSave": "সংরক্ষণ",
-  "agencyAboutSaved": "সংরক্ষিত। হাজীরা আপনার প্রোফাইলে দেখতে পাবেন।"
+  "agencyAboutSaved": "সংরক্ষিত। হাজীরা আপনার প্রোফাইলে দেখতে পাবেন।",
+  "qgMarkUpTo": "আমি পৃষ্ঠা {{page}} পর্যন্ত পড়েছি: পড়া হয়েছে চিহ্নিত করুন"
 }

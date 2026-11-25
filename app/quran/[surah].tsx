@@ -4,7 +4,7 @@ import SurahAudioDownload from "@/app/components/SurahAudioDownload"
 import SurahInfoSheet from "@/app/components/SurahInfoSheet"
 import MushafVerseMenu from "@/app/components/MushafVerseMenu"
 import QuranGoalSheet from "@/app/components/QuranGoalSheet"
-import { goalLabel, markPagesRead } from "@/lib/quranGoals"
+import { goalLabel, markPagesRead, recordGoalSpot } from "@/lib/quranGoals"
 import TafsirSheet from "@/app/components/TafsirSheet"
 import MushafFittedLine, { MUSHAF_FONT_BOLD, MUSHAF_INK } from "@/app/components/MushafFittedLine"
 import QuranJumpPicker, { type QuranJumpTarget } from "@/app/components/QuranJumpPicker"
@@ -48,7 +48,7 @@ import {
   openingTextBox,
 } from "@/app/components/MushafOrnaments"
 import MushafReaderMenu, { MushafTapHint, type MenuGoal } from "@/app/components/MushafReaderMenu"
-import { surahForPage } from "@/lib/quranPages"
+import { surahForPage, surahPageRange } from "@/lib/quranPages"
 import { goalStats, loadGoals, onGoalsChange, sortGoals } from "@/lib/quranGoals"
 import { toArabicIndic } from "@/lib/mushafFontSize"
 import { createMushafJumpId } from "@/lib/mushafJump"
@@ -134,7 +134,10 @@ type Verse = {
 
 const VERSE_VIEWABILITY = { itemVisiblePercentThreshold: 50 }
 /** Quran goal: seconds a page must be on screen (added up) before it counts as read. */
-const GOAL_PAGE_SECONDS = 20
+/** A page counts for the Quran goal after this many seconds on screen (added up). */
+const GOAL_PAGE_SECONDS = 8
+/** The last page of a surah is often short: it counts sooner. */
+const GOAL_LAST_PAGE_SECONDS = 3
 const BISMILLAH = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ"
 const MUSHAF_PAGE_COUNT = 604
 const { width: SCREEN_WIDTH } = Dimensions.get("window")
@@ -1180,24 +1183,44 @@ export default function SurahScreen() {
     }, 1500)
   }, [t])
 
-  // A page only counts once it was on screen for GOAL_PAGE_SECONDS (added up), so scrolling
-  // past pages or jumping to the end of a surah never marks them as read.
+  // A page counts once it was on screen for GOAL_PAGE_SECONDS (added up), so flicking past
+  // pages or jumping to the end of a surah never marks them as read. Pages that were really
+  // opened on the way (at least one tick) between two counted pages count too: someone who
+  // reads quickly page after page still gets every page.
   const goalVisibleRef = useRef<Set<number>>(new Set())
   const goalDwellRef = useRef<Map<number, number>>(new Map())
+  const goalCountedRef = useRef<Set<number>>(new Set())
   const setGoalVisiblePages = useCallback((pages: number[]) => {
     goalVisibleRef.current = new Set(pages.filter(p => Number.isInteger(p) && p > 0))
   }, [])
   useEffect(() => {
-    const TICK = 2000
+    const TICK = 1000
+    const needed = (page: number) =>
+      surahPageRange(surahForPage(page)).end === page ? GOAL_LAST_PAGE_SECONDS * 1000 : GOAL_PAGE_SECONDS * 1000
     const timer = setInterval(() => {
       if (AppState.currentState !== "active") return
+      const fresh: number[] = []
       for (const page of goalVisibleRef.current) {
-        const before = goalDwellRef.current.get(page) ?? 0
-        if (before >= GOAL_PAGE_SECONDS * 1000) continue
-        const after = before + TICK
+        if (goalCountedRef.current.has(page)) continue
+        const after = (goalDwellRef.current.get(page) ?? 0) + TICK
         goalDwellRef.current.set(page, after)
-        if (after >= GOAL_PAGE_SECONDS * 1000) queueGoalPages([page])
+        if (after >= needed(page)) {
+          goalCountedRef.current.add(page)
+          fresh.push(page)
+        }
       }
+      if (!fresh.length) return
+      // Fill the gaps: opened pages between the first and last counted page of this visit.
+      const counted = [...goalCountedRef.current]
+      const lo = Math.min(...counted)
+      const hi = Math.max(...counted)
+      for (const [page, ms] of goalDwellRef.current) {
+        if (page > lo && page < hi && ms >= TICK && !goalCountedRef.current.has(page)) {
+          goalCountedRef.current.add(page)
+          fresh.push(page)
+        }
+      }
+      queueGoalPages(fresh)
     }, TICK)
     return () => clearInterval(timer)
   }, [queueGoalPages])
@@ -1571,7 +1594,8 @@ export default function SurahScreen() {
     let target = await resolveScrollTarget(loaded)
     // Opened from a Quran goal: start at the first verse of that page.
     const wantPage = Number(pageParam)
-    if (Number.isFinite(wantPage) && wantPage > 0) {
+    // An exact ayah (the spot saved by the goal) wins over the page.
+    if (Number.isFinite(wantPage) && wantPage > 0 && !(Number.isFinite(requestedAyah) && requestedAyah >= 1)) {
       const idx = loaded.findIndex(v => v.page >= wantPage)
       if (idx >= 0) target = idx
     }
@@ -1825,6 +1849,23 @@ const fetchWithRetry = async (url: string, retries = 3): Promise<Response> => {
     setGoalVisiblePages([currentPage])
     return () => setGoalVisiblePages([])
   }, [viewMode, currentPage, setGoalVisiblePages])
+
+  // Quran goal: remember exactly where the user is (page, and the ayah in Read mode), so
+  // "Continue" opens here next time. Saved after 3 seconds on the same spot.
+  useEffect(() => {
+    if (loading) return
+    const verse = viewMode === "verses" ? verseList.find(v => v.number === visibleVerseNumber) : undefined
+    const page = viewMode === "verses" ? verse?.page : currentPage
+    if (!page) return
+    const timer = setTimeout(() => {
+      void recordGoalSpot(
+        viewMode === "verses"
+          ? { page, surah: surahNumber, ayah: visibleVerseNumber }
+          : { page, surah: surahForPage(page) },
+      )
+    }, 3000)
+    return () => clearTimeout(timer)
+  }, [loading, viewMode, currentPage, visibleVerseNumber, verseList, surahNumber])
 
   const renderVerse = ({ item, index }: { item: Verse; index: number }) => {
     const isCurrent = playingHere && playback.ayah === item.number

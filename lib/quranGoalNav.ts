@@ -1,13 +1,15 @@
-// Open the Quran reader at the next unread page of the goal.
-import { goalStats, type QuranGoal } from "./quranGoals"
+// Open the Quran reader exactly where the user stopped inside the goal
+// (or at the first unread page when there is no saved spot yet).
+import { goalResumeSpot, type QuranGoal } from "./quranGoals"
 import { surahForPage } from "./quranPages"
 import { getQuranReadMode } from "./quranReadMode"
 import { getSurahMeta } from "./quranSurahMeta"
 import { createMushafJumpId } from "./mushafJump"
 
 export async function goalReaderHref(goal: QuranGoal) {
-  const page = goalStats(goal).nextPage
-  const surah = surahForPage(page)
+  const spot = goalResumeSpot(goal)
+  const page = spot.page
+  const surah = spot.surah ?? surahForPage(page)
   const meta = getSurahMeta(surah)
   const mode = (await getQuranReadMode()) ?? "mushaf"
   return {
@@ -19,6 +21,7 @@ export async function goalReaderHref(goal: QuranGoal) {
       verses: String(meta?.ayahCount ?? 1),
       type: meta?.revelationType ?? "Meccan",
       page: String(page),
+      ...(spot.ayah ? { ayah: String(spot.ayah) } : {}),
       resume: "0",
       mode,
       jump: String(createMushafJumpId()),

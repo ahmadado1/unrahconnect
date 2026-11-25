@@ -2828,5 +2828,6 @@
   "agencyAboutCitiesLabel": "Hizmet verdiğiniz şehirler (virgülle)",
   "agencyAboutYearsLabel": "Deneyim (yıl)",
   "agencyAboutSave": "Kaydet",
-  "agencyAboutSaved": "Kaydedildi. Hacılar profilinizde görebilir."
+  "agencyAboutSaved": "Kaydedildi. Hacılar profilinizde görebilir.",
+  "qgMarkUpTo": "{{page}}. sayfaya kadar okudum: okundu olarak işaretle"
 }
