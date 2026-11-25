@@ -2841,5 +2841,13 @@
   "agencyAboutYearsLabel": "سنوات الخبرة",
   "agencyAboutSave": "حفظ",
   "agencyAboutSaved": "تم الحفظ. يمكن للمعتمرين رؤيته في ملفك.",
-  "qgMarkUpTo": "قرأت حتى الصفحة {{page}}: علّمها كمقروءة"
+  "qgMarkUpTo": "قرأت حتى الصفحة {{page}}: علّمها كمقروءة",
+  "mushafMenuGoTo": "انتقال",
+  "mushafMenuAboutSurah": "عن السورة",
+  "mushafMenuPlay": "تشغيل",
+  "mushafMenuPause": "إيقاف مؤقت",
+  "mushafMenuStop": "إيقاف",
+  "mushafTurnSection": "تقليب الصفحات",
+  "mushafTurnBook": "تقليب كالكتاب",
+  "mushafTurnSlide": "انزلاق"
 }

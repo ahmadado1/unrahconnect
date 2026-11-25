@@ -2829,5 +2829,13 @@
   "agencyAboutYearsLabel": "Deneyim (yıl)",
   "agencyAboutSave": "Kaydet",
   "agencyAboutSaved": "Kaydedildi. Hacılar profilinizde görebilir.",
-  "qgMarkUpTo": "{{page}}. sayfaya kadar okudum: okundu olarak işaretle"
+  "qgMarkUpTo": "{{page}}. sayfaya kadar okudum: okundu olarak işaretle",
+  "mushafMenuGoTo": "Git",
+  "mushafMenuAboutSurah": "Sure hakkında",
+  "mushafMenuPlay": "Oynat",
+  "mushafMenuPause": "Duraklat",
+  "mushafMenuStop": "Durdur",
+  "mushafTurnSection": "Sayfa çevirme",
+  "mushafTurnBook": "Kitap gibi çevir",
+  "mushafTurnSlide": "Kaydır"
 }

@@ -10,6 +10,7 @@ import MushafFittedLine, { MUSHAF_FONT_BOLD, MUSHAF_INK } from "@/app/components
 import QuranJumpPicker, { type QuranJumpTarget } from "@/app/components/QuranJumpPicker"
 import MushafSettingsDrawer, {
   MushafPageDesignSection,
+  MushafPageTurnSection,
   MushafThemeSection,
   MushafFontSection,
   MushafReadModeSection,
@@ -35,7 +36,9 @@ import {
   MushafPaletteContext,
   useMushafPalette,
   useMushafReader,
+  withSurahWord,
   type PageDesign,
+  type PageTurn,
   type ReaderPalette,
 } from "@/lib/mushafReader"
 import {
@@ -47,7 +50,8 @@ import {
   OrnateHeaderBand,
   openingTextBox,
 } from "@/app/components/MushafOrnaments"
-import MushafReaderMenu, { MushafTapHint, type MenuGoal } from "@/app/components/MushafReaderMenu"
+import MushafReaderMenu, { MushafTapHint, type MenuAudio, type MenuGoal } from "@/app/components/MushafReaderMenu"
+import MushafPageTurner, { type PageTurnerHandle } from "@/app/components/MushafPageTurner"
 import { surahForPage, surahPageRange } from "@/lib/quranPages"
 import { goalStats, loadGoals, onGoalsChange, sortGoals } from "@/lib/quranGoals"
 import { toArabicIndic } from "@/lib/mushafFontSize"
@@ -549,13 +553,14 @@ function MushafPageContent({
   }
 
   const primarySurah = parseInt(pageData.verses[0]?.verse_key.split(":")[0] ?? "1", 10)
-  const primarySurahName = surahNames[targetSurah ?? primarySurah] ?? surahNames[primarySurah] ?? ""
+  // The surah at the top of this page (not the one the reader was opened for).
+  const primarySurahName = surahNames[primarySurah] ?? ""
   // Prefer API juz; always clamp via Madani page→juz so layout never glues juz+page (e.g. "Juz 350")
   const juzNumber = juzForPage(pageNumber)
 
   const juzLabel = t("quranJuz", { number: juzNumber })
   const pageLabel = t("quranPage", { number: pageNumber })
-  const surahTitle = primarySurahName ? `سورة ${primarySurahName}` : ""
+  const surahTitle = withSurahWord(primarySurahName)
   const containerStyle = [
     mStyles.pageContainer,
     { backgroundColor: pal.page, paddingTop: topInset, paddingBottom: bottomInset },
@@ -656,7 +661,7 @@ function MushafPageContent({
               p={pal}
               juzLabel={juzLabel}
               surahLabel={surahTitle}
-              pageLabel={pageLabel}
+              surahOnLeft={pageNumber % 2 === 1}
               idKey={`h${pageNumber}`}
             />
             {scroll(<View style={mStyles.ornateContent}>{flow(fontSize)}</View>)}
@@ -722,7 +727,16 @@ function MushafView({
   pal,
   onListen,
   onOpenInfo,
+  turnMode,
+  audio,
+  onToggleAudio,
+  onStopAudio,
 }: {
+  turnMode: PageTurn
+  /** Recitation playing or paused (shown in the menu instead of the page slider). */
+  audio: MenuAudio | null
+  onToggleAudio: () => void
+  onStopAudio: () => void
   design: PageDesign
   pal: ReaderPalette
   /** Listen from the first ayah of this page. */
@@ -795,12 +809,13 @@ function MushafView({
     }
   }, [])
 
-  const turnPage = (delta: number) => {
+  const turnerRef = useRef<PageTurnerHandle>(null)
+  const turnPage = (delta: 1 | -1) => {
     const next = Math.min(MUSHAF_PAGE_COUNT, Math.max(1, currentPage + delta))
-    if (next !== currentPage) {
-      Haptics.selectionAsync().catch(() => {})
-      setCurrentPage(next)
-    }
+    if (next === currentPage) return
+    Haptics.selectionAsync().catch(() => {})
+    if (turnMode === "turn" && turnerRef.current) turnerRef.current.turn(delta)
+    else setCurrentPage(next)
   }
   const onPageTap = (x: number) => {
     touchedRef.current = true
@@ -890,6 +905,34 @@ function MushafView({
     return () => clearTimeout(timer)
   }, [pageIndex, targetSurah, mushafFocus?.id])
 
+  const renderPage = (item: number) => (
+    <MushafPageContent
+      key={item}
+      pageNumber={item}
+      design={design}
+      pal={pal}
+      topInset={insets.top}
+      bottomInset={insets.bottom}
+      fontsLoaded={fontsLoaded}
+      surahNames={surahNames}
+      targetSurah={targetSurah}
+      focus={mushafFocus && item === mushafFocus.page ? mushafFocus : null}
+      pageHeight={pageHeight}
+      fontSize={fontSize}
+      mushafFont={mushafFont}
+      surahEndKey={item === currentPage ? surahEndKey : undefined}
+      onSurahEndReady={item === currentPage ? onSurahEndReady : undefined}
+      onVersePress={
+        onVersePress
+          ? key => {
+              const [s2, a2] = key.split(":").map(Number)
+              if (s2 && a2) onVersePress(s2, a2, surahNames[s2] ?? "")
+            }
+          : undefined
+      }
+    />
+  )
+
   return (
     <MushafPaletteContext.Provider value={pal}>
     <GestureHandlerRootView style={[mStyles.mushafRoot, { backgroundColor: pal.page }]}>
@@ -903,6 +946,28 @@ function MushafView({
         initialAyah={targetAyah}
       />
 
+      {turnMode === "turn" ? (
+        // Book-style page turn (default)
+        <View
+          style={mStyles.mushafPager}
+          onLayout={event => {
+            const height = event.nativeEvent.layout.height
+            setPageHeight(current => (Math.abs(current - height) < 1 ? current : height))
+          }}
+        >
+          <MushafPageTurner
+            ref={turnerRef}
+            currentPage={currentPage}
+            width={SCREEN_WIDTH}
+            onPageChange={page => {
+              Haptics.selectionAsync().catch(() => {})
+              setCurrentPage(page)
+            }}
+            renderPage={renderPage}
+            tapGesture={pageTap}
+          />
+        </View>
+      ) : (
       <GestureDetector gesture={pageTap}>
       <View style={mStyles.mushafPager} collapsable={false}>
       <GestureFlatList
@@ -935,33 +1000,7 @@ function MushafView({
           pageFromSwipeRef.current = true
           setCurrentPage(newPage)
         }}
-        renderItem={({ item }) => (
-          <MushafPageContent
-            key={item}
-            pageNumber={item}
-            design={design}
-            pal={pal}
-            topInset={insets.top}
-            bottomInset={insets.bottom}
-            fontsLoaded={fontsLoaded}
-            surahNames={surahNames}
-            targetSurah={targetSurah}
-            focus={mushafFocus && item === mushafFocus.page ? mushafFocus : null}
-            pageHeight={pageHeight}
-            fontSize={fontSize}
-            mushafFont={mushafFont}
-            surahEndKey={item === currentPage ? surahEndKey : undefined}
-            onSurahEndReady={item === currentPage ? onSurahEndReady : undefined}
-            onVersePress={
-              onVersePress
-                ? key => {
-                    const [s2, a2] = key.split(":").map(Number)
-                    if (s2 && a2) onVersePress(s2, a2, surahNames[s2] ?? "")
-                  }
-                : undefined
-            }
-          />
-        )}
+        renderItem={({ item }) => renderPage(item)}
         onScrollToIndexFailed={info => {
           flatListRef.current?.scrollToOffset({
             offset: SCREEN_WIDTH * info.index,
@@ -971,6 +1010,7 @@ function MushafView({
       />
       </View>
       </GestureDetector>
+      )}
 
       <MushafReaderMenu
         visible={menuVisible}
@@ -978,21 +1018,18 @@ function MushafView({
         bottomInset={insets.bottom}
         p={pal}
         page={currentPage}
-        surahLabel={surahOfPage(currentPage) ? `سورة ${surahOfPage(currentPage)}` : ""}
-        nameFor={page => `${surahOfPage(page)} · ${t("quranJuz", { number: juzForPage(page) })}`}
+        surahLabel={withSurahWord(surahOfPage(currentPage))}
         goal={goal}
+        audio={audio}
+        onToggleAudio={onToggleAudio}
+        onStopAudio={onStopAudio}
         onClose={() => router.back()}
         onBookmarks={() => router.push("/quran/bookmark")}
-        onContents={() => setJumpOpen(true)}
+        onGoTo={() => setJumpOpen(true)}
         onListen={() => onListen(currentPage)}
         onThemes={onOpenSettings}
         onGoal={() => onOpenGoal?.()}
         onInfo={() => onOpenInfo(surahForPage(currentPage))}
-        onSeek={page => {
-          if (page === currentPage) return
-          instantRef.current = true
-          setCurrentPage(page)
-        }}
       />
       <MushafTapHint visible={hintVisible && !menuVisible} p={pal} bottomInset={insets.bottom} />
     </GestureHandlerRootView>
@@ -1954,6 +1991,18 @@ const fetchWithRetry = async (url: string, retries = 3): Promise<Response> => {
         onOpenGoal={() => setGoalOpen(true)}
         design={reader.prefs.design}
         pal={reader.palette}
+        turnMode={reader.prefs.turn}
+        audio={
+          playback.kind === "verse" && playback.ayah
+            ? {
+                playing: playback.playing,
+                title: `${getSurahMeta(playback.surah ?? surahNumber)?.arabicName ?? ""} · ${toArabicIndic(playback.ayah)}`,
+                subtitle: playback.error ? t("qaError") : playback.reciterName ?? "",
+              }
+            : null
+        }
+        onToggleAudio={() => (playback.playing ? pauseQuran() : resumeQuran())}
+        onStopAudio={() => void stopQuranAudio()}
         onOpenInfo={s2 => {
           setInfoSurah(s2)
           setSurahInfoOpen(true)
@@ -2124,8 +2173,8 @@ const fetchWithRetry = async (url: string, retries = 3): Promise<Response> => {
       </>
     )}
 
-    {/* ─── Mini player while an ayah of this surah is playing ─── */}
-    {playingHere ? (
+    {/* ─── Mini player while an ayah of this surah is playing (Mushaf mode: in the menu) ─── */}
+    {playingHere && viewMode !== "mushaf" ? (
       <View style={[styles.playerBar, { bottom: insets.bottom + 12 }]}>
         <Ionicons name="headset" size={18} color="#C9A84C" />
         <View style={{ flex: 1 }}>
@@ -2232,6 +2281,7 @@ const fetchWithRetry = async (url: string, retries = 3): Promise<Response> => {
       <>
         <MushafThemeSection theme={reader.prefs.theme} onSelect={reader.setTheme} />
         <MushafPageDesignSection design={reader.prefs.design} onSelect={reader.setDesign} />
+        <MushafPageTurnSection turn={reader.prefs.turn} onSelect={reader.setTurn} />
       </>
     ) : null}
     <MushafQuickActions

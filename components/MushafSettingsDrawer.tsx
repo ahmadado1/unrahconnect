@@ -31,7 +31,7 @@ import Animated, {
 } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { usePremium } from "@/lib/premium"
-import { PALETTES, type PageDesign, type ReaderTheme } from "@/lib/mushafReader"
+import { PALETTES, type PageDesign, type PageTurn, type ReaderTheme } from "@/lib/mushafReader"
 
 const NAVY = "#1E3A5F"
 const GOLD = "#C9A84C"
@@ -541,7 +541,40 @@ export function MushafPageDesignSection({ design, onSelect }: { design: PageDesi
   )
 }
 
+/** How pages change: turn like a book page, or slide. */
+export function MushafPageTurnSection({ turn, onSelect }: { turn: PageTurn; onSelect: (turn: PageTurn) => void }) {
+  const { t } = useTranslation()
+  const options: { id: PageTurn; icon: keyof typeof Ionicons.glyphMap; label: string }[] = [
+    { id: "turn", icon: "book-outline", label: t("mushafTurnBook") },
+    { id: "slide", icon: "swap-horizontal-outline", label: t("mushafTurnSlide") },
+  ]
+  return (
+    <MushafSettingsSection title={t("mushafTurnSection")}>
+      <View style={styles.themeRow}>
+        {options.map(option => {
+          const selected = option.id === turn
+          return (
+            <Pressable
+              key={option.id}
+              onPress={() => onSelect(option.id)}
+              style={[styles.turnItem, selected && styles.turnItemOn]}
+              accessibilityRole="radio"
+              accessibilityState={{ selected }}
+              accessibilityLabel={option.label}
+            >
+              <Ionicons name={option.icon} size={20} color={GOLD} />
+              <Text style={[styles.themeLabel, selected && { color: GOLD }]}>{option.label}</Text>
+            </Pressable>
+          )
+        })}
+      </View>
+    </MushafSettingsSection>
+  )
+}
+
 const styles = StyleSheet.create({
+  turnItem: { flex: 1, alignItems: "center", gap: 6, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: "rgba(255,255,255,0.12)", backgroundColor: "rgba(255,255,255,0.05)" },
+  turnItemOn: { borderColor: GOLD, borderWidth: 2, backgroundColor: "rgba(201,168,76,0.12)" },
   themeRow: { flexDirection: "row", gap: 8 },
   themeItem: { flex: 1, alignItems: "center", gap: 6 },
   themeSwatch: {

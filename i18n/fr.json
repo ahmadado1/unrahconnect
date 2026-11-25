@@ -2831,5 +2831,13 @@
   "agencyAboutYearsLabel": "Années d'expérience",
   "agencyAboutSave": "Enregistrer",
   "agencyAboutSaved": "Enregistré. Les pèlerins le voient sur votre profil.",
-  "qgMarkUpTo": "J'ai lu jusqu'à la page {{page}} : marquer comme lu"
+  "qgMarkUpTo": "J'ai lu jusqu'à la page {{page}} : marquer comme lu",
+  "mushafMenuGoTo": "Aller à",
+  "mushafMenuAboutSurah": "À propos de la sourate",
+  "mushafMenuPlay": "Lecture",
+  "mushafMenuPause": "Pause",
+  "mushafMenuStop": "Arrêter",
+  "mushafTurnSection": "Changement de page",
+  "mushafTurnBook": "Tourner comme un livre",
+  "mushafTurnSlide": "Glisser"
 }

@@ -2829,5 +2829,13 @@
   "agencyAboutYearsLabel": "تجربہ (سال)",
   "agencyAboutSave": "محفوظ کریں",
   "agencyAboutSaved": "محفوظ ہو گیا۔ زائرین اسے آپ کے پروفائل پر دیکھ سکتے ہیں۔",
-  "qgMarkUpTo": "میں نے صفحہ {{page}} تک پڑھ لیا: پڑھا ہوا نشان لگائیں"
+  "qgMarkUpTo": "میں نے صفحہ {{page}} تک پڑھ لیا: پڑھا ہوا نشان لگائیں",
+  "mushafMenuGoTo": "جائیں",
+  "mushafMenuAboutSurah": "سورت کے بارے میں",
+  "mushafMenuPlay": "چلائیں",
+  "mushafMenuPause": "روکیں",
+  "mushafMenuStop": "بند کریں",
+  "mushafTurnSection": "صفحہ پلٹنا",
+  "mushafTurnBook": "کتاب کی طرح پلٹیں",
+  "mushafTurnSlide": "سلائیڈ"
 }

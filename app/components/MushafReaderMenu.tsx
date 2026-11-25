@@ -1,27 +1,18 @@
 // Reader menu for the Mushaf, like Apple Books: hidden while reading, shown with a tap on the
-// middle of the page. Top: close, surah, bookmarks. Bottom: page slider and the main actions
-// (Contents, Listen, Themes & settings, Goal, About this surah).
+// middle of the page. Top: close, surah, bookmarks. Bottom: play/pause while a recitation is
+// on, and the main actions (Go to, Listen, Themes & settings, Goal, About the surah).
 import type { ReaderPalette } from "@/lib/mushafReader"
-import { toArabicIndic } from "@/lib/mushafFontSize"
-import { JUZ_START_PAGES, juzForPage } from "@/lib/mushafJuz"
+import { juzForPage } from "@/lib/mushafJuz"
 import { Ionicons } from "@expo/vector-icons"
-import * as Haptics from "expo-haptics"
-import { useState, type ReactNode } from "react"
+import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { Pressable, StyleSheet, Text, View } from "react-native"
-import { Gesture, GestureDetector } from "react-native-gesture-handler"
 import Animated, { FadeIn, FadeOut } from "react-native-reanimated"
 import Svg, { Circle } from "react-native-svg"
 
 const TOTAL = 604
 
 export type MenuGoal = { read: number; target: number } | null
-
-function pagesLeftInJuz(page: number) {
-  const juz = juzForPage(page)
-  const next = juz < 30 ? JUZ_START_PAGES[juz] : TOTAL + 1
-  return { juz, left: Math.max(0, next - 1 - page) }
-}
 
 function IconButton({ icon, onPress, label, filled, p }: { icon: keyof typeof Ionicons.glyphMap; onPress: () => void; label: string; filled?: boolean; p: ReaderPalette }) {
   return (
@@ -68,57 +59,7 @@ function GoalRing({ read, target, color, track }: { read: number; target: number
   )
 }
 
-/** Page slider. Page 1 is on the right, as in an Arabic Mushaf. */
-function PageSlider({ page, onSeek, p, nameFor }: { page: number; onSeek: (page: number) => void; p: ReaderPalette; nameFor: (page: number) => string }) {
-  const { t } = useTranslation()
-  const [width, setWidth] = useState(0)
-  const [drag, setDrag] = useState<number | null>(null)
-  const shown = drag ?? page
-  const pageAt = (x: number) => {
-    if (width <= 0) return page
-    const f = Math.min(1, Math.max(0, (width - x) / width))
-    return Math.round(1 + f * (TOTAL - 1))
-  }
-  const pan = Gesture.Pan()
-    .runOnJS(true)
-    .minDistance(0)
-    .onBegin(e => setDrag(pageAt(e.x)))
-    .onUpdate(e => {
-      const next = pageAt(e.x)
-      setDrag(prev => {
-        if (prev !== next && next % 20 === 0) Haptics.selectionAsync().catch(() => {})
-        return next
-      })
-    })
-    .onEnd(e => onSeek(pageAt(e.x)))
-    .onFinalize(() => setDrag(null))
-
-  const frac = (shown - 1) / (TOTAL - 1)
-  const { juz, left } = pagesLeftInJuz(shown)
-  const ink = p.dark ? "#F3EDDF" : "#1E3A5F"
-  const sub = p.dark ? "rgba(243,237,223,0.65)" : "#6B7280"
-  return (
-    <View>
-      <View style={s.sliderInfo}>
-        <Text style={[s.small, { color: sub }]} numberOfLines={1}>
-          {drag != null
-            ? nameFor(shown)
-            : left > 0
-              ? t("mushafMenuPagesLeftJuz", { count: left, juz })
-              : t("mushafMenuLastPageJuz", { juz })}
-        </Text>
-        <Text style={[s.small, s.bold, { color: ink }]}>{t("quranPage", { number: toArabicIndic(shown) })}</Text>
-      </View>
-      <GestureDetector gesture={pan}>
-        <View style={s.trackArea} onLayout={e => setWidth(e.nativeEvent.layout.width)}>
-          <View style={[s.track, { backgroundColor: p.dark ? "rgba(255,255,255,0.15)" : "rgba(30,58,95,0.15)" }]} />
-          <View style={[s.track, { left: undefined, right: 0, width: `${frac * 100}%`, backgroundColor: p.dark ? p.gold : "#1E3A5F" }]} />
-          <View style={[s.thumb, { right: Math.max(0, frac * (width - 20)), transform: [{ scale: drag != null ? 1.2 : 1 }] }]} />
-        </View>
-      </GestureDetector>
-    </View>
-  )
-}
+export type MenuAudio = { playing: boolean; title: string; subtitle: string }
 
 export default function MushafReaderMenu({
   visible,
@@ -127,16 +68,17 @@ export default function MushafReaderMenu({
   p,
   page,
   surahLabel,
-  nameFor,
   goal,
+  audio,
+  onToggleAudio,
+  onStopAudio,
   onClose,
   onBookmarks,
-  onContents,
+  onGoTo,
   onListen,
   onThemes,
   onGoal,
   onInfo,
-  onSeek,
 }: {
   visible: boolean
   topInset: number
@@ -144,16 +86,18 @@ export default function MushafReaderMenu({
   p: ReaderPalette
   page: number
   surahLabel: string
-  nameFor: (page: number) => string
   goal: MenuGoal
+  /** Recitation playing or paused: shown at the top of the bottom card. */
+  audio: MenuAudio | null
+  onToggleAudio: () => void
+  onStopAudio: () => void
   onClose: () => void
   onBookmarks: () => void
-  onContents: () => void
+  onGoTo: () => void
   onListen: () => void
   onThemes: () => void
   onGoal: () => void
   onInfo: () => void
-  onSeek: (page: number) => void
 }) {
   const { t } = useTranslation()
   if (!visible) return null
@@ -180,13 +124,27 @@ export default function MushafReaderMenu({
         exiting={FadeOut.duration(160)}
         style={[s.bottom, { bottom: bottomInset + 10, backgroundColor: glass, borderColor: line }]}
       >
-        <PageSlider page={page} onSeek={onSeek} p={p} nameFor={nameFor} />
+        {audio ? (
+          <View style={[s.player, { borderBottomColor: line }]}>
+            <Ionicons name="headset" size={18} color={p.gold} />
+            <View style={{ flex: 1 }}>
+              <Text numberOfLines={1} style={[s.playerTitle, { color: ink }]}>{audio.title}</Text>
+              <Text numberOfLines={1} style={[s.small, { color: sub }]}>{audio.subtitle}</Text>
+            </View>
+            <Pressable onPress={onToggleAudio} hitSlop={10} accessibilityRole="button" accessibilityLabel={audio.playing ? t("mushafMenuPause") : t("mushafMenuPlay")} style={[s.playBtn, { backgroundColor: p.dark ? p.gold : "#1E3A5F" }]}>
+              <Ionicons name={audio.playing ? "pause" : "play"} size={20} color={p.dark ? "#1E3A5F" : "#F3D27A"} />
+            </Pressable>
+            <Pressable onPress={onStopAudio} hitSlop={10} accessibilityRole="button" accessibilityLabel={t("mushafMenuStop")}>
+              <Ionicons name="close" size={22} color={sub} />
+            </Pressable>
+          </View>
+        ) : null}
         <View style={s.actions}>
-          <Action label={t("mushafMenuContents")} onPress={onContents} color={ink}>
-            <Ionicons name="list" size={22} color={ink} />
+          <Action label={t("mushafMenuGoTo")} onPress={onGoTo} color={ink}>
+            <Ionicons name="search" size={21} color={ink} />
           </Action>
           <Action label={t("mushafMenuListen")} onPress={onListen} color={ink}>
-            <Ionicons name="headset-outline" size={22} color={ink} />
+            <Ionicons name={audio ? "headset" : "headset-outline"} size={22} color={audio ? p.gold : ink} />
           </Action>
           <Action label={t("mushafMenuThemes")} onPress={onThemes} color={ink}>
             <Text style={[s.aa, { color: ink }]}>Aa</Text>
@@ -202,7 +160,7 @@ export default function MushafReaderMenu({
               <Ionicons name="flag-outline" size={21} color={ink} />
             )}
           </Action>
-          <Action label={t("mushafMenuAbout")} onPress={onInfo} color={ink}>
+          <Action label={t("mushafMenuAboutSurah")} onPress={onInfo} color={ink}>
             <Ionicons name="information-circle-outline" size={23} color={ink} />
           </Action>
         </View>
@@ -277,7 +235,10 @@ const s = StyleSheet.create({
     shadowOffset: { width: 0, height: 1 },
     elevation: 3,
   },
-  actions: { flexDirection: "row", justifyContent: "space-between", marginTop: 6 },
+  actions: { flexDirection: "row", justifyContent: "space-between" },
+  player: { flexDirection: "row", alignItems: "center", gap: 10, paddingBottom: 10, marginBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth },
+  playerTitle: { fontSize: 15, fontWeight: "700" },
+  playBtn: { width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center" },
   action: { flex: 1, alignItems: "center", gap: 4, paddingVertical: 4 },
   actionIcon: { height: 26, alignItems: "center", justifyContent: "center" },
   actionLabel: { fontSize: 11, fontWeight: "600" },

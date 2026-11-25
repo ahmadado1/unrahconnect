@@ -2829,5 +2829,13 @@
   "agencyAboutYearsLabel": "অভিজ্ঞতা (বছর)",
   "agencyAboutSave": "সংরক্ষণ",
   "agencyAboutSaved": "সংরক্ষিত। হাজীরা আপনার প্রোফাইলে দেখতে পাবেন।",
-  "qgMarkUpTo": "আমি পৃষ্ঠা {{page}} পর্যন্ত পড়েছি: পড়া হয়েছে চিহ্নিত করুন"
+  "qgMarkUpTo": "আমি পৃষ্ঠা {{page}} পর্যন্ত পড়েছি: পড়া হয়েছে চিহ্নিত করুন",
+  "mushafMenuGoTo": "যান",
+  "mushafMenuAboutSurah": "সূরা সম্পর্কে",
+  "mushafMenuPlay": "চালান",
+  "mushafMenuPause": "বিরতি",
+  "mushafMenuStop": "বন্ধ",
+  "mushafTurnSection": "পৃষ্ঠা উল্টানো",
+  "mushafTurnBook": "বইয়ের মতো উল্টান",
+  "mushafTurnSlide": "স্লাইড"
 }

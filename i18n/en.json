@@ -2831,5 +2831,13 @@
   "agencyAboutYearsLabel": "Years of experience",
   "agencyAboutSave": "Save",
   "agencyAboutSaved": "Saved. Pilgrims can see it on your profile.",
-  "qgMarkUpTo": "I've read up to page {{page}}: mark as read"
+  "qgMarkUpTo": "I've read up to page {{page}}: mark as read",
+  "mushafMenuGoTo": "Go to",
+  "mushafMenuAboutSurah": "About surah",
+  "mushafMenuPlay": "Play",
+  "mushafMenuPause": "Pause",
+  "mushafMenuStop": "Stop",
+  "mushafTurnSection": "Page turn",
+  "mushafTurnBook": "Turn like a book",
+  "mushafTurnSlide": "Slide"
 }

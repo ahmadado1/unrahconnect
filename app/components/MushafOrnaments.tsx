@@ -245,28 +245,31 @@ export function ArabesqueFrame({ width, height, p, idKey }: { width: number; hei
   )
 }
 
-// ─── header band of a normal page: Juz · surah · page ───────────────────────
+// ─── header band of a normal page: surah and Juz in the two corners ─────────
+// As in a printed Madinah Mushaf: on odd pages the surah name is on the left and the Juz on
+// the right; on even pages the other way round. The page number is at the foot of the page.
 export function OrnateHeaderBand({
   width,
   p,
   juzLabel,
   surahLabel,
-  pageLabel,
+  surahOnLeft,
   idKey,
-  height = 44,
+  height = 42,
 }: {
   width: number
   p: ReaderPalette
   juzLabel: string
   surahLabel: string
-  pageLabel: string
+  surahOnLeft: boolean
   idKey: string
   height?: number
 }) {
   if (width <= 0) return <View style={{ height }} />
-  const side = Math.min(78, width * 0.24)
-  const mid = width * 0.44
+  const side = Math.min(170, width * 0.42)
   const id = `hb${idKey}`
+  const left = surahOnLeft ? surahLabel : juzLabel
+  const right = surahOnLeft ? juzLabel : surahLabel
   return (
     <View style={{ width, height }}>
       <Svg width={width} height={height} style={StyleSheet.absoluteFill}>
@@ -275,14 +278,11 @@ export function OrnateHeaderBand({
         </Defs>
         <Rect x={0.5} y={0.5} width={width - 1} height={height - 1} fill={`url(#${id})`} stroke={p.gold} strokeWidth={1} />
         <Rect x={2.5} y={2.5} width={width - 5} height={height - 5} fill="none" stroke={p.gold} strokeWidth={0.5} />
-        <Path d={cuspPath(5, 5, side, height - 10)} fill={p.labBg} stroke={p.gold} strokeWidth={1.4} />
-        <Path d={cuspPath(width / 2 - mid / 2, 3, mid, height - 6)} fill={p.labBg} stroke={p.gold} strokeWidth={1.4} />
-        <Path d={cuspPath(width - 5 - side, 5, side, height - 10)} fill={p.labBg} stroke={p.gold} strokeWidth={1.4} />
+        <Path d={cuspPath(5, 4, side, height - 8)} fill={p.labBg} stroke={p.gold} strokeWidth={1.4} />
+        <Path d={cuspPath(width - 5 - side, 4, side, height - 8)} fill={p.labBg} stroke={p.gold} strokeWidth={1.4} />
       </Svg>
-      {/* Physical positions: the page label sits on the right, as in a printed Mushaf. */}
-      <Label left={10} width={side - 10} height={height} color={p.label}>{juzLabel}</Label>
-      <Label left={width / 2 - mid / 2 + 12} width={mid - 24} height={height} color={p.label} size={17} bold>{surahLabel}</Label>
-      <Label left={width - side} width={side - 10} height={height} color={p.label}>{pageLabel}</Label>
+      <Label left={18} width={side - 26} height={height} color={p.label} size={surahOnLeft ? 16 : 13} bold={surahOnLeft}>{left}</Label>
+      <Label left={width - side + 8} width={side - 26} height={height} color={p.label} size={surahOnLeft ? 13 : 16} bold={!surahOnLeft}>{right}</Label>
     </View>
   )
 }

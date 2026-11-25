@@ -9,11 +9,14 @@ export const MUSHAF_READER_KEY = "mushaf_reader_v1"
 
 export type ReaderTheme = "classic" | "sepia" | "night" | "auto"
 export type PageDesign = "ornate" | "simple"
-export type ReaderPrefs = { theme: ReaderTheme; design: PageDesign }
+/** turn = the page lifts and turns like a book; slide = pages slide sideways. */
+export type PageTurn = "turn" | "slide"
+export type ReaderPrefs = { theme: ReaderTheme; design: PageDesign; turn: PageTurn }
 
-const DEFAULT_PREFS: ReaderPrefs = { theme: "classic", design: "ornate" }
+const DEFAULT_PREFS: ReaderPrefs = { theme: "classic", design: "ornate", turn: "turn" }
 const THEMES: ReaderTheme[] = ["classic", "sepia", "night", "auto"]
 const DESIGNS: PageDesign[] = ["ornate", "simple"]
+const TURNS: PageTurn[] = ["turn", "slide"]
 
 /** All the colours one page needs. */
 export type ReaderPalette = {
@@ -55,6 +58,14 @@ export function readerPalette(theme: ReaderTheme, systemDark: boolean): ReaderPa
   return PALETTES[theme] ?? PALETTES.classic
 }
 
+/** "سورة X": the name list sometimes already has the word, sometimes not. */
+export function withSurahWord(name: string) {
+  const n = (name || "").trim()
+  if (!n) return ""
+  const bare = n.replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, "")
+  return bare.startsWith("سورة") ? n : `سورة ${n}`
+}
+
 /** Colours for the page parts deep inside the reader (lines, ayah numbers). */
 export const MushafPaletteContext = createContext<ReaderPalette>(PALETTES.classic)
 export const useMushafPalette = () => useContext(MushafPaletteContext)
@@ -69,6 +80,7 @@ function clean(raw: unknown): ReaderPrefs {
   return {
     theme: THEMES.includes(p.theme as ReaderTheme) ? (p.theme as ReaderTheme) : DEFAULT_PREFS.theme,
     design: DESIGNS.includes(p.design as PageDesign) ? (p.design as PageDesign) : DEFAULT_PREFS.design,
+    turn: TURNS.includes(p.turn as PageTurn) ? (p.turn as PageTurn) : DEFAULT_PREFS.turn,
   }
 }
 
@@ -106,5 +118,6 @@ export function useMushafReader(appDark?: boolean) {
     palette: readerPalette(prefs.theme, appDark ?? scheme === "dark"),
     setTheme: (theme: ReaderTheme) => save({ theme }),
     setDesign: (design: PageDesign) => save({ design }),
+    setTurn: (turn: PageTurn) => save({ turn }),
   }
 }
