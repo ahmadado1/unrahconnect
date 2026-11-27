@@ -4,6 +4,15 @@ import MushafFittedLine, { MUSHAF_FONT, MUSHAF_FONT_BOLD, MUSHAF_INK } from "@/a
 import IsolatedSurahListenCard from "@/app/components/IsolatedSurahListenCard"
 import MushafFontSizer from "@/app/components/MushafFontSizer"
 import { useTheme } from "@/context/themeContext"
+import { MushafPaletteContext, useMushafPalette, useMushafReader, withSurahWord } from "@/lib/mushafReader"
+import {
+  ArabesqueFrame,
+  CuspLabel,
+  FRAME_BAND,
+  FRAME_INSET,
+  OrnateHeaderBand,
+  SurahNameLabel,
+} from "@/app/components/MushafOrnaments"
 import { AL_KAHF_SURAH_NUMBER } from "@/lib/alKahfWindow"
 import { buildMushafBlocks } from "@/lib/mushafLines"
 import {
@@ -17,7 +26,7 @@ import {
   saveKahfWeeklyProgress,
   type KahfWeeklyProgress,
 } from "@/lib/kahfWeekly"
-import { mushafLineHeight, useMushafFontSize } from "@/lib/mushafFontSize"
+import { mushafLineHeight, toArabicIndic, useMushafFontSize } from "@/lib/mushafFontSize"
 import { juzForPage } from "@/lib/mushafJuz"
 import { considerStoreReview } from "@/lib/storeReviewPrompt"
 import { scheduleAlKahfReminder } from "@/lib/notifications"
@@ -90,6 +99,8 @@ function KahfPage({
   onVersePress?: (verseKey: string) => void
 }) {
   const { t } = useTranslation()
+  const pal = useMushafPalette()
+  const [box, setBox] = useState({ w: 0, h: 0 })
   const [pageData, setPageData] = useState<MushafPageData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
@@ -124,8 +135,8 @@ function KahfPage({
 
   if (loading) {
     return (
-      <View style={styles.pageContainer}>
-        <View style={styles.pageLoading}>
+      <View style={[styles.pageContainer, { backgroundColor: pal.page }]}>
+        <View style={[styles.pageLoading, { backgroundColor: pal.page }]}>
           <ActivityIndicator color="#8B6914" size="large" />
         </View>
       </View>
@@ -134,8 +145,8 @@ function KahfPage({
 
   if (error || !isUsableMushafPage(pageData)) {
     return (
-      <View style={styles.pageContainer}>
-        <View style={styles.pageLoading}>
+      <View style={[styles.pageContainer, { backgroundColor: pal.page }]}>
+        <View style={[styles.pageLoading, { backgroundColor: pal.page }]}>
           <Text style={styles.pageError}>{t("quranPageLoadFailed")}</Text>
           <TouchableOpacity
             onPress={() => setRetryCount(count => count + 1)}
@@ -153,35 +164,39 @@ function KahfPage({
   const flowBlocks = buildMushafBlocks(verses)
   const juzNumber = juzForPage(pageNumber)
 
-  const pageStyle = [styles.pageContainer, pageHeight > 0 && { height: pageHeight }]
+  const pageStyle = [styles.pageContainer, { backgroundColor: pal.page }, pageHeight > 0 && { height: pageHeight }]
+  const surahLabel = withSurahWord(meta?.arabicName ?? "")
+  const innerWidth = Math.max(0, box.w - 2 * FRAME_INSET)
 
+  // Same page design as the Mushaf reader: arabesque frame, header band, page number at the foot.
   return (
     <View style={pageStyle}>
-      <View style={styles.pageMetaBar}>
-        <Text style={styles.metaText}>{t("quranJuz", { number: juzNumber })}</Text>
-        <Text style={styles.metaSeparator}>·</Text>
-        <Text style={styles.metaText}>{t("quranPage", { number: pageNumber })}</Text>
-        <Text style={[styles.metaText, styles.metaSurah]} numberOfLines={1}>
-          {meta?.arabicName ?? "الكهف"}
-        </Text>
-      </View>
-
-      <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
-        style={styles.pageScroll}
-        contentContainerStyle={styles.pageScrollContent}
-        showsVerticalScrollIndicator={false}
-        nestedScrollEnabled
-        directionalLockEnabled
+      <View
+        style={styles.ornateArea}
+        onLayout={e => {
+          const { width, height } = e.nativeEvent.layout
+          setBox(cur => (Math.abs(cur.w - width) < 1 && Math.abs(cur.h - height) < 1 ? cur : { w: width, h: height }))
+        }}
       >
-        {header}
-        <View style={styles.pageFrameOuter}>
-          <View style={styles.pageFrameInner}>
-            <View style={styles.pageContent}>
-              <View style={styles.ornamentTop}>
-                <View style={styles.borderLineOuter} />
-                <View style={styles.borderLineInner} />
-              </View>
-
+        <ArabesqueFrame width={box.w} height={box.h} p={pal} idKey={`i${pageNumber}`} />
+        <View style={[styles.ornateInner, { top: FRAME_INSET - 1, left: FRAME_INSET, right: FRAME_INSET, bottom: FRAME_INSET }]}>
+          <OrnateHeaderBand
+            width={innerWidth}
+            p={pal}
+            juzLabel={t("quranJuz", { number: juzNumber })}
+            surahLabel={surahLabel}
+            surahOnLeft={pageNumber % 2 === 1}
+            idKey={`ih${pageNumber}`}
+          />
+          <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
+            style={[styles.pageScroll, { backgroundColor: "transparent" }]}
+            contentContainerStyle={styles.pageScrollContent}
+            showsVerticalScrollIndicator={false}
+            nestedScrollEnabled
+            directionalLockEnabled
+          >
+            {header}
+            <View style={styles.ornateContent}>
               <View style={styles.textFlow}>
                 {flowBlocks.map(block => {
                   if (block.type === "surahStart") {
@@ -189,30 +204,18 @@ function KahfPage({
                     return (
                       <View key={block.key} style={styles.flowSurahBlock}>
                         <View style={styles.surahBanner}>
-                          <View style={styles.surahBannerFrame}>
-                            <View style={styles.surahBannerInner}>
-                              {fontsLoaded ? (
-                                <Text
-                                  style={[
-                                    styles.surahBannerText,
-                                    {
-                                      fontFamily: MUSHAF_FONT_BOLD,
-                                      fontSize: Math.round(fontSize * 0.95),
-                                    },
-                                  ]}
-                                >
-                                  {meta?.arabicName ?? "سورة الكهف"}
-                                </Text>
-                              ) : null}
-                            </View>
-                          </View>
+                          <SurahNameLabel
+                            text={withSurahWord(meta?.arabicName ?? "")}
+                            p={pal}
+                            fontFamily={fontsLoaded ? MUSHAF_FONT_BOLD : undefined}
+                          />
                         </View>
-                        <View style={styles.bismillahRow}>
+                        <View style={[styles.bismillahRow, { borderColor: `${pal.gold}66` }]}>
                           {fontsLoaded ? (
                             <Text
                               style={[
                                 styles.bismillahText,
-                                { fontFamily: MUSHAF_FONT, fontSize, lineHeight },
+                                { fontFamily: MUSHAF_FONT, fontSize, lineHeight, color: pal.ink },
                               ]}
                             >
                               {BISMILLAH}
@@ -233,14 +236,7 @@ function KahfPage({
                   )
                 })}
               </View>
-
-              <View style={styles.ornamentBottom}>
-                <View style={styles.borderLineInner} />
-                <View style={styles.borderLineOuter} />
-              </View>
             </View>
-          </View>
-        </View>
 
         {isLast ? (
           <View style={styles.completeWrap}>
@@ -262,7 +258,12 @@ function KahfPage({
             )}
           </View>
         ) : null}
-      </ScrollView>
+          </ScrollView>
+        </View>
+        <View pointerEvents="none" style={styles.ornatePageNo}>
+          <CuspLabel width={62} height={FRAME_BAND} p={pal} text={toArabicIndic(pageNumber)} />
+        </View>
+      </View>
     </View>
   )
 }
@@ -272,7 +273,9 @@ export default function KahfReadingScreen() {
   const [verseMenu, setVerseMenu] = useState<VerseTarget | null>(null)
   useKeepAwake()
   const router = useRouter()
-  const { theme } = useTheme()
+  const { theme, isDark } = useTheme()
+  const reader = useMushafReader(isDark)
+  const pal = reader.palette
   const { t, i18n } = useTranslation()
   // Save this surah's tafsir in the background, so it also opens with no internet later.
   useEffect(() => {
@@ -462,7 +465,8 @@ export default function KahfReadingScreen() {
   }
 
   return (
-    <GestureHandlerRootView style={styles.root}>
+    <MushafPaletteContext.Provider value={pal}>
+    <GestureHandlerRootView style={[styles.root, { backgroundColor: pal.page }]}>
       <VerseMenuHost target={verseMenu} onClose={() => setVerseMenu(null)} />
       <StatusBar style="light" />
       <View style={[styles.header, { paddingTop: insets.top }]}>
@@ -612,11 +616,16 @@ export default function KahfReadingScreen() {
         </TouchableOpacity>
       </View>
     </GestureHandlerRootView>
+    </MushafPaletteContext.Provider>
   )
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#FAF6EE" },
+  ornateArea: { flex: 1, marginHorizontal: 4, marginVertical: 4 },
+  ornateInner: { position: "absolute" },
+  ornateContent: { paddingHorizontal: 8, paddingTop: 6, paddingBottom: 14 },
+  ornatePageNo: { position: "absolute", bottom: 3, left: 0, right: 0, alignItems: "center" },
   loadingBox: { flex: 1, alignItems: "center", justifyContent: "center" },
   header: {
     paddingHorizontal: 16,

@@ -66,6 +66,8 @@ type Props = {
   surah?: number
   /** Page open in the reader (offers "finish this juz") */
   page?: number
+  /** Ayah on screen in the reader (verse mode): a new goal starts exactly here */
+  ayah?: number
   onStarted?: (goal: QuranGoal) => void
 }
 
@@ -77,7 +79,7 @@ function ramadanDaysLeft(now = new Date()): number | null {
   return null
 }
 
-export default function QuranGoalSheet({ visible, onClose, surah, page, onStarted }: Props) {
+export default function QuranGoalSheet({ visible, onClose, surah, page, ayah, onStarted }: Props) {
   const { theme } = useTheme()
   const { t } = useTranslation()
   const router = useRouter()
@@ -138,6 +140,7 @@ export default function QuranGoalSheet({ visible, onClose, surah, page, onStarte
       days: daily ? 1 : picked.days,
       ramadan: c.ramadan,
       dailyTime: daily ? dailyTime : undefined,
+      from: page ? { page, surah: surah ?? 0, ayah } : undefined,
     })
     void scheduleQuranGoalReminders()
     setGoals(await loadGoals())

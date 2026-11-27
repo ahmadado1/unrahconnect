@@ -1918,20 +1918,39 @@ const fetchWithRetry = async (url: string, retries = 3): Promise<Response> => {
 
   // Quran goal: remember exactly where the user is (page, and the ayah in Read mode), so
   // "Continue" opens here next time. Saved after 3 seconds on the same spot.
+  // The latest spot is also saved straight away when leaving the reader or closing the app,
+  // so a quick last page is never lost.
+  const goalSpotRef = useRef<{ page: number; surah: number; ayah?: number } | null>(null)
+  // Right after opening, the list is still scrolling to the saved verse: don't save ayah 1 by mistake.
+  const spotReadyAtRef = useRef(0)
+  useEffect(() => {
+    if (!loading) spotReadyAtRef.current = Date.now() + 2500
+  }, [loading, surah])
   useEffect(() => {
     if (loading) return
     const verse = viewMode === "verses" ? verseList.find(v => v.number === visibleVerseNumber) : undefined
     const page = viewMode === "verses" ? verse?.page : currentPage
     if (!page) return
+    const spot = viewMode === "verses" ? { page, surah: surahNumber, ayah: visibleVerseNumber } : { page, surah: surahForPage(page) }
+    if (Date.now() >= spotReadyAtRef.current) goalSpotRef.current = spot
+    const wait = Math.max(1500, spotReadyAtRef.current - Date.now() + 200)
     const timer = setTimeout(() => {
-      void recordGoalSpot(
-        viewMode === "verses"
-          ? { page, surah: surahNumber, ayah: visibleVerseNumber }
-          : { page, surah: surahForPage(page) },
-      )
-    }, 3000)
+      goalSpotRef.current = spot
+      void recordGoalSpot(spot)
+    }, wait)
     return () => clearTimeout(timer)
   }, [loading, viewMode, currentPage, visibleVerseNumber, verseList, surahNumber])
+  useFocusEffect(
+    useCallback(() => {
+      const sub = AppState.addEventListener("change", next => {
+        if (next !== "active" && goalSpotRef.current) void recordGoalSpot(goalSpotRef.current)
+      })
+      return () => {
+        sub.remove()
+        if (goalSpotRef.current) void recordGoalSpot(goalSpotRef.current)
+      }
+    }, []),
+  )
 
   const renderVerse = ({ item, index }: { item: Verse; index: number }) => {
     const isCurrent = playingHere && playback.ayah === item.number
@@ -2246,7 +2265,17 @@ const fetchWithRetry = async (url: string, retries = 3): Promise<Response> => {
     surahName={tafsirTarget?.name ?? String(name || "")}
     onClose={() => setTafsirTarget(null)}
   />
-  <QuranGoalSheet visible={goalOpen} onClose={() => setGoalOpen(false)} surah={surahNumber} page={currentPage} />
+  <QuranGoalSheet
+    visible={goalOpen}
+    onClose={() => setGoalOpen(false)}
+    surah={viewMode === "mushaf" ? surahForPage(currentPage) : surahNumber}
+    page={
+      viewMode === "verses"
+        ? verseList.find(v => v.number === visibleVerseNumber)?.page ?? currentPage
+        : currentPage
+    }
+    ayah={viewMode === "verses" ? visibleVerseNumber : undefined}
+  />
   <MushafVerseMenu
     target={verseMenu}
     onClose={() => setVerseMenu(null)}

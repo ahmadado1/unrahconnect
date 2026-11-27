@@ -203,6 +203,11 @@ export async function startGoal(input: {
   ramadan?: boolean
   /** Set for a daily goal: when to remind */
   dailyTime?: DailyTime
+  /**
+   * Where the reader is when the goal is made (from the reader). For a surah or juz goal,
+   * the pages before it count as already read and "Continue" starts exactly here.
+   */
+  from?: { page: number; surah: number; ayah?: number }
 }) {
   const range =
     input.kind === "surah"
@@ -222,6 +227,14 @@ export async function startGoal(input: {
     read: [],
     log: {},
     ...(input.dailyTime ? { daily: { time: input.dailyTime, day: dayKey(), pages: [], done: [] } } : {}),
+  }
+  // Started in the middle (e.g. on page 3 of the surah): pages before this one are done, and
+  // the goal remembers this exact spot. Not for a whole-Quran goal (that starts at page 1),
+  // and not for daily goals (they start fresh every day).
+  const from = input.from
+  if (from && input.kind !== "khatm" && !input.dailyTime && from.page >= goal.startPage && from.page <= goal.endPage) {
+    for (let p = goal.startPage; p < from.page; p++) goal.read.push(p)
+    goal.lastSpot = { page: from.page, surah: from.surah, ayah: from.ayah, at: new Date().toISOString() }
   }
   const same = { kind: input.kind, target: input.target, daily: input.dailyTime }
   let goals = (await loadGoals()).filter(g => g.completedAt || !sameGoal(g, same))
