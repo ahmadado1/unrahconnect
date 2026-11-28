@@ -1,6 +1,7 @@
 import { AnimatedHeroIcon } from "@/components/AnimatedHeroIcon"
 import { AppIcon, ICON_GOLD } from "@/components/AppIcon"
 import JourneyHelpLinks from "@/app/components/JourneyHelpLinks"
+import AskAIInline from "@/app/components/AskAIInline"
 import PhaseStepsSection from "@/app/components/PhaseStepsSection"
 import { useTheme } from "@/context/themeContext"
 import phaseStructure from "@/app/data/phaseStructure.json"
@@ -231,6 +232,13 @@ export default function HajjPhaseDetailScreen() {
             <>
               <View style={[styles.divider, { backgroundColor: theme.border }]} />
               <JourneyHelpLinks journey="hajj" phaseId={phaseId} />
+              {/* Ask the AI about this day of Hajj, right here */}
+              <AskAIInline
+                style={{ marginTop: 18 }}
+                topic={data.title}
+                pageContext={`Hajj guide, step ${phaseId}: ${data.title}`}
+                suggestions={[t("aiSugHowTo", { topic: data.title }), t("aiSugMistakes", { topic: data.title }), t("aiSugWomen")]}
+              />
             </>
           ) : null}
         </View>

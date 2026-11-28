@@ -1,4 +1,5 @@
 import { AppIcon, ICON_GOLD } from "@/components/AppIcon";
+import * as Application from "expo-application"
 import { AnimatedHeroIcon } from "@/components/AnimatedHeroIcon";
 import { useTheme } from "@/context/themeContext";
 import { Ionicons } from "@expo/vector-icons";
@@ -104,7 +105,7 @@ export default function AboutScreen() {
 
         {/* Version */}
         <View style={styles.versionBox}>
-          <Text style={[styles.versionText, { color: theme.textSecondary }]}>{t("version")}</Text>
+          <Text style={[styles.versionText, { color: theme.textSecondary }]}>UmrahConnect v{Application.nativeApplicationVersion ?? ""}</Text>
           <Text style={styles.versionSub}>{t("madeInEgypt")}</Text>
         </View>
 

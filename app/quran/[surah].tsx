@@ -2225,7 +2225,7 @@ const fetchWithRetry = async (url: string, retries = 3): Promise<Response> => {
             ListFooterComponent={
               <View style={styles.footer}>
                 <View style={styles.footerLine} />
-                <Text style={[styles.footerText, { color: rp.meta }]}>End of {name}</Text>
+                <Text style={[styles.footerText, { color: rp.meta }]}>{t("quranEndOfSurah", { name })}</Text>
                 <View style={styles.footerLine} />
               </View>
             }

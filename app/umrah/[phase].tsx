@@ -1,6 +1,7 @@
 import { AnimatedHeroIcon } from "@/components/AnimatedHeroIcon"
 import { AppIcon, ICON_GOLD } from "@/components/AppIcon"
 import JourneyHelpLinks from "@/app/components/JourneyHelpLinks"
+import AskAIInline from "@/app/components/AskAIInline"
 import PhaseStepsSection from "@/app/components/PhaseStepsSection"
 import MadinahPlacesSection from "@/app/components/MadinahPlacesSection"
 import { useTheme } from "@/context/themeContext"
@@ -234,6 +235,21 @@ export default function PhaseDetailScreen() {
             <>
               <View style={[styles.divider, { backgroundColor: theme.border }]} />
               <JourneyHelpLinks journey="umrah" phaseId={phaseId} />
+              {/* Ask the AI about this step, right here */}
+              <AskAIInline
+                style={{ marginTop: 18 }}
+                topic={data.title}
+                pageContext={
+                  phaseId === "1"
+                    ? "Umrah guide, step 1: visiting Madinah (Masjid an-Nabawi, greeting the Prophet ﷺ, Rawdah, Quba, Uhud, Baqi and other places)"
+                    : `Umrah guide, step ${phaseId}: ${data.title}`
+                }
+                suggestions={
+                  phaseId === "1"
+                    ? [t("aiSugMadinahFirst"), t("aiSugMadinahRawdah"), t("aiSugMadinahSalam")]
+                    : [t("aiSugHowTo", { topic: data.title }), t("aiSugMistakes", { topic: data.title }), t("aiSugWomen")]
+                }
+              />
             </>
           ) : null}
         </View>

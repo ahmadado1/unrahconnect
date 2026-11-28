@@ -66,6 +66,8 @@ type GuideContext = {
   currentStepName?: string
   /** "pilgrim" | "agency" | "agency-pending" (sent by the app) */
   accountType?: string
+  /** Asked from a guide page ("Ask about this step"): which page the user is reading */
+  pageContext?: string
 }
 
 // The big, unchanging part of the instructions. It is the same for every user, so Claude can
@@ -187,9 +189,15 @@ Umrah Progress: Step ${currentStep} of 7, ${currentStepName}
 Progress value: ${umrahProgress}/7
 Completed: ${completedSteps}`
 
+  // Asked from inside a guide page: answer about that page, short, no "open the guide" button.
+  const page = String(ctx.pageContext || "").trim().slice(0, 300)
+  const pageBlock = page
+    ? `\n\nASKED FROM A GUIDE PAGE: the user is reading "${page}" in the app right now and asked from a small box at the end of it. Answer about this step/place first, in at most about 120 words, clear and practical. Don't send them to the same page they are already on.`
+    : ""
+
   return [
     { type: "text", text: STATIC_PROMPT, cache_control: { type: "ephemeral" } },
-    { type: "text", text: userBlock },
+    { type: "text", text: userBlock + pageBlock },
   ]
 }
 
@@ -210,6 +218,7 @@ serve(async (req) => {
       currentStep,
       currentStepName,
       accountType,
+      pageContext,
       stream: wantStream = true,
     } = body
 
@@ -222,6 +231,7 @@ serve(async (req) => {
       currentStep,
       currentStepName,
       accountType,
+      pageContext: typeof pageContext === "string" ? pageContext : undefined,
     })
 
     if (!ANTHROPIC_API_KEY) {

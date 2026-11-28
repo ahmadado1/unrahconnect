@@ -2839,5 +2839,21 @@
   "mushafMenuStop": "Stop",
   "mushafTurnSection": "Page turn",
   "mushafTurnBook": "Turn like a book",
-  "mushafTurnSlide": "Slide"
+  "mushafTurnSlide": "Slide",
+  "aiInlineTitle": "Questions about {{topic}}?",
+  "aiInlineSub": "Ask the AI guide. It answers right here.",
+  "aiInlinePlaceholder": "Type your question…",
+  "aiInlineSend": "Send",
+  "aiInlineThinking": "Thinking…",
+  "aiInlineContinue": "Continue in AI Guide",
+  "aiInlineLeft": "{{count}} free questions left this week",
+  "aiInlineLimit": "You've used this week's free questions. Premium gives unlimited answers.",
+  "aiInlineLogin": "Please log in to ask the AI guide.",
+  "aiSugHowTo": "How do I do {{topic}} step by step?",
+  "aiSugMistakes": "What are common mistakes in {{topic}}?",
+  "aiSugWomen": "Is anything different for women?",
+  "aiSugMadinahFirst": "Which places should I visit first in Madinah?",
+  "aiSugMadinahRawdah": "How do I get a permit to pray in the Rawdah?",
+  "aiSugMadinahSalam": "What do I say when greeting the Prophet ﷺ?",
+  "quranEndOfSurah": "End of {{name}}"
 }

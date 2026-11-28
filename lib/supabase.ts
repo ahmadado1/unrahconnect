@@ -39,8 +39,44 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
  * request with RLS, so this is only for showing things and knowing the user id.
  */
 export async function getUserFast() {
-  const { data } = await supabase.auth.getSession()
-  return { data: { user: data.session?.user ?? null }, error: null }
+  const session = await getSessionOrOffline()
+  return { data: { user: session?.user ?? null }, error: null }
+}
+
+/** Where supabase-js keeps the session on the phone (its default key for this project). */
+const AUTH_STORAGE_KEY = `sb-${new URL(supabaseUrl).hostname.split(".")[0]}-auth-token`
+
+/** The session saved on the phone, read directly (no refresh, no network). */
+async function readStoredSession(): Promise<{ user: any; access_token?: string } | null> {
+  try {
+    const raw = await safeStorage.getItem(AUTH_STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    const session = parsed?.currentSession ?? parsed
+    return session?.user?.id ? session : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The session, also when offline.
+ * When the hour-long access token has expired and there is no internet, supabase-js can't
+ * refresh it, so getSession() returns no session for a while, even though the user never
+ * logged out. The app then looked logged out and Premium switched off until the internet came
+ * back. Here we fall back to the session saved on the phone in that case. It is only used to
+ * SHOW things (name, Premium already paid for); the server still checks every request.
+ */
+export async function getSessionOrOffline(): Promise<{ user: any; access_token?: string } | null> {
+  try {
+    const { data, error } = await supabase.auth.getSession()
+    if (data.session) return data.session
+    // No session and no error = really logged out.
+    if (!error) return null
+  } catch {
+    // network trouble: fall through to the saved copy
+  }
+  return readStoredSession()
 }
 
 const isInvalidSessionError = (message: string) =>
@@ -235,7 +271,8 @@ export const markHajjPhaseComplete = async (phaseId: string) => {
 supabase.auth.onAuthStateChange((event, session) => {
   if (session) {
     void safeStorage.setItem("cached_user", JSON.stringify(session.user))
-  } else {
+  } else if (event === "SIGNED_OUT") {
+    // Only a real log out clears it (offline, the session can be missing for a while).
     void safeStorage.removeItem("cached_user")
   }
 })

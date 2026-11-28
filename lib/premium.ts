@@ -8,7 +8,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage"
 import { useCallback, useEffect, useState } from "react"
 import { AppState } from "react-native"
 import { onStorePremiumChange, readStorePremiumUntil, refreshStorePremium } from "./purchases"
-import { supabase } from "./supabase"
+import { getSessionOrOffline, supabase } from "./supabase"
 
 const CACHE_KEY = "premium_until"
 /** Website-only Premium date (OPay, MyNita, PayPal). Store dates are kept apart because they renew by themselves. */
@@ -88,8 +88,10 @@ export async function readCachedPremium(): Promise<PremiumState> {
 /** Ask Supabase, then save the answer. If offline, falls back to the saved answer. */
 export async function refreshPremium(): Promise<PremiumState> {
   try {
-    const { data: { session } } = await supabase.auth.getSession()
+    const { data: { session }, error: sessionError } = await supabase.auth.getSession()
     if (!session) {
+      // Offline with an expired token: still logged in, keep the Premium we already know about.
+      if (sessionError || (await getSessionOrOffline())) return readCachedPremium()
       await AsyncStorage.multiRemove([CACHE_KEY, WEB_ONLY_KEY, AGENCY_KEY]).catch(() => {})
       agencyNow = null
       return stateFrom(null)

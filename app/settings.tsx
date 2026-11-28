@@ -262,7 +262,6 @@ export default function SettingsScreen() {
               ? "Update: built-in"
               : `Update: ${Updates.updateId.slice(0, 8)} · ${Updates.createdAt ? Updates.createdAt.toLocaleString() : ""}`}
           </Text>
-          <Text style={[styles.versionText, { color: theme.textSecondary }]}>{t("version")}</Text>
           <Text style={styles.versionSub}>{t("madeInEgypt")}</Text>
         </View>
 

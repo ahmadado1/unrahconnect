@@ -3,7 +3,7 @@
 // (see SYNC_KEYS in cloudSync.ts). Every reader screen shares one copy through useMushafReader().
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import { createContext, useContext, useEffect, useState } from "react"
-import { useColorScheme } from "react-native"
+import { Platform, useColorScheme } from "react-native"
 
 export const MUSHAF_READER_KEY = "mushaf_reader_v1"
 
@@ -13,7 +13,10 @@ export type PageDesign = "ornate" | "simple"
 export type PageTurn = "turn" | "slide"
 export type ReaderPrefs = { theme: ReaderTheme; design: PageDesign; turn: PageTurn }
 
-const DEFAULT_PREFS: ReaderPrefs = { theme: "classic", design: "ornate", turn: "turn" }
+// Older Android phones (Android 9 and below) start with the simple slide, which is lighter;
+// everyone can switch in Aa → Page turn.
+const OLD_ANDROID = Platform.OS === "android" && typeof Platform.Version === "number" && Platform.Version < 29
+const DEFAULT_PREFS: ReaderPrefs = { theme: "classic", design: "ornate", turn: OLD_ANDROID ? "slide" : "turn" }
 const THEMES: ReaderTheme[] = ["classic", "sepia", "night", "auto"]
 const DESIGNS: PageDesign[] = ["ornate", "simple"]
 const TURNS: PageTurn[] = ["turn", "slide"]

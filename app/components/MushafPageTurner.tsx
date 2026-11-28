@@ -98,6 +98,8 @@ const MushafPageTurner = forwardRef<PageTurnerHandle, Props>(function MushafPage
   const progress = useSharedValue(0)
   const dir = useSharedValue(0)
   const turnRequest = useSharedValue(0)
+  /** 1 while the finger is the one moving the page (not an edge-tap animation). */
+  const dragging = useSharedValue(0)
 
   // A jump (Go to, goal, bookmark) changes the page from outside: no animation.
   useEffect(() => {
@@ -154,17 +156,22 @@ const MushafPageTurner = forwardRef<PageTurnerHandle, Props>(function MushafPage
   const pan = Gesture.Pan()
     .activeOffsetX([-14, 14])
     .failOffsetY([-12, 12])
-    .onStart(e => {
-      if (turning.value > 0) return
-      start(e.translationX > 0 ? 1 : -1)
-    })
     .onUpdate(e => {
-      if (turning.value < 0 || dir.value === 0) return
+      // Pick the direction from the first real movement. (On Android the drag can start with
+      // translation 0, which used to always pick "previous", so forward turns never started.)
+      if (turning.value < 0 && dir.value === 0) {
+        const tx = Math.abs(e.translationX) > 2 ? e.translationX : e.velocityX
+        if (Math.abs(tx) < 1) return
+        if (!start(tx > 0 ? 1 : -1)) return
+        dragging.value = 1
+      }
+      if (dragging.value !== 1 || turning.value < 0 || dir.value === 0) return
       const moved = (dir.value > 0 ? e.translationX : -e.translationX) * FOLD_SPEED
       progress.value = Math.min(1, Math.max(0, moved / width))
     })
     .onEnd(e => {
-      if (turning.value < 0 || dir.value === 0) return
+      if (dragging.value !== 1 || turning.value < 0 || dir.value === 0) return
+      dragging.value = 0
       const v = dir.value > 0 ? e.velocityX : -e.velocityX
       const target = cur.value + dir.value
       if (progress.value > 0.3 || v > 500) {
@@ -176,6 +183,14 @@ const MushafPageTurner = forwardRef<PageTurnerHandle, Props>(function MushafPage
           if (done) cancel()
         })
       }
+    })
+    .onFinalize(() => {
+      // Interrupted (another gesture took over): put the page back.
+      if (dragging.value !== 1) return
+      dragging.value = 0
+      progress.value = withTiming(0, { duration: 160 }, done => {
+        if (done) cancel()
+      })
     })
 
   // ── The folded flap (back of the paper) and the shadows, placed at the fold line ──
