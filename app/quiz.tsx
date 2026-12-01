@@ -3,7 +3,7 @@
 // and the progress screen (streak, quizzes done, accuracy, past quizzes).
 import TouchableOpacity from "@/app/components/AppPressable"
 import { useTheme } from "@/context/themeContext"
-import { doneThisWeek, loadToday, quizKindFor, quizStats, saveResult, type QuizResult, type QuizSet, type QuizToday } from "@/lib/dailyQuiz"
+import { doneThisWeek, loadToday, quizKindFor, quizStats, reportQuestion, saveResult, type QuizResult, type QuizToday, type QuizTopic } from "@/lib/dailyQuiz"
 import { usePremium } from "@/lib/premium"
 import { showPremiumPrompt } from "@/lib/premiumPrompt"
 import { Ionicons } from "@expo/vector-icons"
@@ -12,7 +12,7 @@ import { useRouter } from "expo-router"
 import { StatusBar } from "expo-status-bar"
 import { useCallback, useEffect, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native"
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from "react-native"
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
@@ -21,6 +21,14 @@ const GOLD = "#C9A84C"
 const GREEN = "#2F855A"
 const RED = "#C0392B"
 const LETTERS = ["A", "B", "C", "D"]
+const TOPIC_ICON: Record<QuizTopic, keyof typeof Ionicons.glyphMap> = {
+  quran: "book-outline",
+  prophets: "star-outline",
+  hajj: "navigate-circle-outline",
+  fiqh: "leaf-outline",
+  friday: "moon-outline",
+  mixed: "shuffle-outline",
+}
 
 type Phase = { kind: "intro" } | { kind: "play"; index: number; picked: number | null; answers: number[] } | { kind: "finished"; score: number; answers: number[] }
 
@@ -35,7 +43,7 @@ export default function QuizScreen() {
   const [loading, setLoading] = useState(true)
   const [today, setToday] = useState<QuizToday | null>(null)
   const [results, setResults] = useState<QuizResult[]>([])
-  const [sets, setSets] = useState<Map<number, QuizSet>>(new Map())
+  const [reported, setReported] = useState<Set<number>>(new Set())
   const [phase, setPhase] = useState<Phase>({ kind: "intro" })
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState("")
@@ -46,7 +54,6 @@ export default function QuizScreen() {
       const data = await loadToday(lang)
       setToday(data.today)
       setResults(data.results)
-      setSets(data.sets)
       // Saturday nudge only for users with no quiz yet this week.
       void import("@/lib/notifications").then(m => m.scheduleQuizReminders(doneThisWeek(data.results))).catch(() => {})
     } finally {
@@ -60,7 +67,22 @@ export default function QuizScreen() {
   }, [isPremium, load])
 
   const stats = quizStats(results)
-  const set = today?.state === "ready" ? today.set : null
+  const set = today?.state === "ready" ? today.quiz : null
+  const topicName = (topic: QuizTopic) => t(`dq_topic_${topic}`)
+
+  const report = (id: number) => {
+    Alert.alert(t("dq_reportTitle"), t("dq_reportBody"), [
+      { text: t("cancel", { defaultValue: "Cancel" }), style: "cancel" },
+      {
+        text: t("dq_reportYes"),
+        style: "destructive",
+        onPress: () => {
+          setReported(prev => new Set(prev).add(id))
+          void reportQuestion(id, "wrong").catch(() => {})
+        },
+      },
+    ])
+  }
 
   const pick = (choice: number) => {
     if (phase.kind !== "play" || phase.picked !== null || !set) return
@@ -74,10 +96,9 @@ export default function QuizScreen() {
     setSaving(true)
     setSaveError("")
     try {
-      const score = await saveResult(set, answers)
-      setPhase({ kind: "finished", score, answers })
-      const fresh = { set_id: set.id, score, total: set.questions.length, completed_at: new Date().toISOString() }
-      setResults(prev => [fresh, ...prev.filter(r => r.set_id !== set.id)])
+      const fresh = await saveResult(set, answers)
+      setPhase({ kind: "finished", score: fresh.score, answers })
+      setResults(prev => [fresh, ...prev.filter(r => r.day !== fresh.day)])
       void import("@/lib/notifications").then(m => m.scheduleQuizReminders(1)).catch(() => {})
     } catch {
       setSaveError(t("dq_saveError"))
@@ -141,13 +162,12 @@ export default function QuizScreen() {
       {results.length ? (
         <View style={{ marginTop: 10 }}>
           {results.slice(0, 8).map(r => {
-            const s = sets.get(r.set_id)
             const pct = r.total ? r.score / r.total : 0
             return (
-              <View key={r.set_id} style={[styles.historyRow, { borderTopColor: theme.border }]}>
-                <Ionicons name={s?.kind === "friday" ? "moon" : "school-outline"} size={16} color={GOLD} />
+              <View key={r.day} style={[styles.historyRow, { borderTopColor: theme.border }]}>
+                <Ionicons name={TOPIC_ICON[r.topic] ?? "school-outline"} size={16} color={GOLD} />
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.historyTitle, { color: theme.text }]} numberOfLines={1}>{s?.title ?? t("dq_title")}</Text>
+                  <Text style={[styles.historyTitle, { color: theme.text }]} numberOfLines={1}>{topicName(r.topic)}</Text>
                   <Text style={[styles.historyDate, { color: theme.textSecondary }]}>
                     {new Date(r.completed_at).toLocaleDateString(i18n.language, { weekday: "short", day: "numeric", month: "short" })}
                   </Text>
@@ -218,7 +238,7 @@ export default function QuizScreen() {
           return (
             <TouchableOpacity key={i} disabled={answered} onPress={() => pick(i)} style={[styles.option, { backgroundColor: bg, borderColor: border }]}>
               <View style={[styles.letter, { backgroundColor: answered && isAnswer ? GREEN : answered && isPicked ? RED : "rgba(201,168,76,0.18)" }]}>
-                <Text style={[styles.letterText, answered && (isAnswer || isPicked) && { color: "#fff" }]}>{LETTERS[i]}</Text>
+                <Text style={[styles.letterText, theme.dark && { color: GOLD }, answered && (isAnswer || isPicked) && { color: "#fff" }]}>{LETTERS[i]}</Text>
               </View>
               <Text style={[styles.optionText, { color: theme.text }]}>{opt}</Text>
               {answered && isAnswer ? <Ionicons name="checkmark-circle" size={20} color={GREEN} /> : null}
@@ -245,6 +265,14 @@ export default function QuizScreen() {
                 <Text style={styles.primaryText}>{phase.index + 1 >= set.questions.length ? t("dq_seeScore") : t("dq_next")}</Text>
               )}
             </TouchableOpacity>
+            {reported.has(q.id) ? (
+              <Text style={[styles.reportText, { color: theme.textSecondary }]}>{t("dq_reportThanks")}</Text>
+            ) : (
+              <TouchableOpacity onPress={() => report(q.id)} style={styles.reportBtn} hitSlop={8}>
+                <Ionicons name="flag-outline" size={13} color={theme.textSecondary} />
+                <Text style={[styles.reportText, { color: theme.textSecondary, marginTop: 0 }]}>{t("dq_report")}</Text>
+              </TouchableOpacity>
+            )}
             {saveError ? <Text style={[styles.muted, { color: RED, marginTop: 8 }]}>{saveError}</Text> : null}
           </Animated.View>
         ) : null}
@@ -271,17 +299,15 @@ export default function QuizScreen() {
         <View style={[styles.hero, { backgroundColor: theme.card, borderColor: GOLD }]}>
           {today?.state === "ready" && today.catchUp ? (
             <View style={styles.fridayBadge}>
-              <Ionicons name="refresh" size={13} color={NAVY} />
-              <Text style={styles.fridayText}>{t("dq_catchUpBadge")}</Text>
+              <Ionicons name="refresh" size={13} color={theme.dark ? "#E3C878" : NAVY} />
+              <Text style={[styles.fridayText, theme.dark && { color: "#E3C878" }]}>{t("dq_catchUpBadge")}</Text>
             </View>
           ) : null}
-          {set.kind === "friday" ? (
-            <View style={styles.fridayBadge}>
-              <Ionicons name="moon" size={13} color={NAVY} />
-              <Text style={styles.fridayText}>{t("dq_fridayBadge")}</Text>
-            </View>
-          ) : null}
-          <Text style={[styles.heroTitle, { color: theme.text }]}>{set.title}</Text>
+          <View style={styles.fridayBadge}>
+            <Ionicons name={TOPIC_ICON[set.topic]} size={13} color={theme.dark ? "#E3C878" : NAVY} />
+            <Text style={[styles.fridayText, theme.dark && { color: "#E3C878" }]}>{set.topic === "friday" ? t("dq_fridayBadge") : t("dq_todayTopic")}</Text>
+          </View>
+          <Text style={[styles.heroTitle, { color: theme.text }]}>{topicName(set.topic)}</Text>
           <Text style={[styles.heroBody, { color: theme.textSecondary }]}>{t("dq_introBody", { count: set.questions.length })}</Text>
           <TouchableOpacity style={styles.primaryBtn} onPress={() => setPhase({ kind: "play", index: 0, picked: null, answers: [] })}>
             <Ionicons name="play" size={16} color={NAVY} />
@@ -375,5 +401,7 @@ const styles = StyleSheet.create({
   sourceRow: { flexDirection: "row", alignItems: "center", gap: 5, marginTop: 8 },
   sourceText: { color: GOLD, fontSize: 12.5, fontWeight: "600" },
   scoreRing: { width: 110, height: 110, borderRadius: 55, borderWidth: 6, alignItems: "center", justifyContent: "center" },
+  reportBtn: { flexDirection: "row", alignItems: "center", gap: 5, alignSelf: "center", marginTop: 12 },
+  reportText: { fontSize: 12, textAlign: "center", marginTop: 12 },
   scoreBig: { fontSize: 28, fontWeight: "900" },
 })

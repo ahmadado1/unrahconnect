@@ -1,7 +1,6 @@
 import TouchableOpacity from "@/app/components/AppPressable";
 import TripHotelsCard from "@/app/components/TripHotelsCard"
 import { usePremium } from "@/lib/premium"
-import GlowText from "@/app/components/GlowText"
 import PremiumEndingBanner from "@/app/components/PremiumEndingBanner"
 import PremiumJourneyCard from "@/app/components/PremiumJourneyCard"
 import PremiumUpsellCard from "@/app/components/PremiumUpsellCard"
@@ -15,11 +14,9 @@ import QuranGoalSheet from "@/app/components/QuranGoalSheet";
 import { loadGoals, onGoalsChange, type QuranGoal } from "@/lib/quranGoals";
 import NewGlow from "@/app/components/NewGlow";
 import { markFeatureSeen, startPremiumWelcome } from "@/lib/premiumNew";
-import { AppIcon, ICON_GOLD } from "@/components/AppIcon";
 import { useTheme } from "@/context/themeContext";
 import i18n from "@/i18n";
 import { ScheherazadeNew_400Regular, useFonts } from "@expo-google-fonts/scheherazade-new";
-import { getHijriMonthGrid, gregorianToHijri, HIJRI_WEEKDAY_LABELS, hijriMonthKey } from "@/lib/hijriDate";
 import { resolveHomeQuranCard, type HomeQuranCardState } from "@/lib/homeQuranCard";
 import { loadKahfWeeklyProgress } from "@/lib/kahfWeekly";
 import { createMushafJumpId } from "@/lib/mushafJump";
@@ -33,7 +30,7 @@ import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -41,7 +38,6 @@ import {
   AppState,
   Easing,
   Image,
-  ImageBackground,
   Linking,
   RefreshControl,
   ScrollView,
@@ -54,6 +50,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import BatteryTipCard from "@/app/components/BatteryTipCard";
 import AgentApplyBanner from "@/app/components/AgentApplyBanner";
 import AgencyOverviewCard from "@/app/components/AgencyOverviewCard";
+import { HomeAdhkarCard, HomeCalendarCard, HomeDhikrCard, HomeQuizCard, QuickAccessCard } from "@/app/components/HomeCards";
 
 
 const UMRAH_PHASE_TITLE_KEYS = [
@@ -169,31 +166,6 @@ function BookingCard({ booking, theme }: { booking: any; theme: any }) {
         {booking.nights} {booking.nights === 1 ? "night" : "nights"} · {booking.guests} {booking.guests === 1 ? "guest" : "guests"}
       </Text>
     </View>
-  )
-}
-
-// ─── QUICK ACCESS ITEM ───────────────────────────────────────────────────────
-
-function QuickItem({
-  icon,
-  label,
-  onPress,
-  theme,
-  color,
-}: {
-  icon: any
-  label: string
-  onPress: () => void
-  theme: any
-  color: string
-}) {
-  return (
-    <TouchableOpacity style={[qaStyles.item, { backgroundColor: theme.card, borderColor: theme.border }]} onPress={onPress}>
-      <View style={[qaStyles.iconBox, { backgroundColor: `${color}18` }]}>
-        <Ionicons name={icon} size={28} color={color} />
-      </View>
-      <Text style={[qaStyles.label, { color: theme.text }]}>{label}</Text>
-    </TouchableOpacity>
   )
 }
 
@@ -316,7 +288,7 @@ export default function HomeScreen() {
   // Quran script for the Arabic verse of the day (already loaded if the Quran was opened).
   useFonts({ ScheherazadeNew_400Regular })
   const router = useRouter()
-  const { theme } = useTheme()
+  const { theme, isDark } = useTheme()
   const insets = useSafeAreaInsets()
   const { t } = useTranslation()
 
@@ -357,11 +329,6 @@ export default function HomeScreen() {
     })
   }, [premium.isPremium, router])
   const [refreshing, setRefreshing] = useState(false)
-  const hijriToday = gregorianToHijri()
-  const hijriMonthGrid = useMemo(
-    () => getHijriMonthGrid(hijriToday.year, hijriToday.month),
-    [hijriToday.year, hijriToday.month]
-  )
 
   const loadVerse = useCallback(async (forceNew = false) => {
     try {
@@ -740,66 +707,13 @@ export default function HomeScreen() {
         {!premium.isPremium ? <PremiumUpsellCard /> : null}
 
         {/* Adhkar, under Umrah Journey; morning 8–11am, evening 5–6pm only */}
-        {adhkarWindow === "morning" && (
-          <TouchableOpacity
-            style={[styles.adhkarHomeCard, { backgroundColor: theme.card, borderColor: theme.border }]}
-            onPress={() => router.push("/MorningAdhkarScreen" as any)}
-            activeOpacity={0.85}
-          >
-            <View style={[styles.adhkarHomeIcon, { backgroundColor: "rgba(201,168,76,0.18)" }]}>
-              <AppIcon name="sunny" size={22} color={ICON_GOLD} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.adhkarHomeTitle, { color: theme.text }]}>{t("morningAdhkarTitle")}</Text>
-              <Text style={[styles.adhkarHomeSub, { color: theme.textSecondary }]}>{t("morningAdhkarDesc")}</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color="#C9A84C" />
-          </TouchableOpacity>
-        )}
-        {adhkarWindow === "evening" && (
-          <TouchableOpacity
-            style={[styles.adhkarHomeCard, { backgroundColor: theme.card, borderColor: theme.border }]}
-            onPress={() => router.push("/EveningAdhkarScreen" as any)}
-            activeOpacity={0.85}
-          >
-            <View style={[styles.adhkarHomeIcon, { backgroundColor: "rgba(30,58,95,0.12)" }]}>
-              <AppIcon name="moon" size={22} color={ICON_GOLD} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.adhkarHomeTitle, { color: theme.text }]}>{t("eveningAdhkarTitle")}</Text>
-              <Text style={[styles.adhkarHomeSub, { color: theme.textSecondary }]}>{t("eveningAdhkarDesc")}</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color="#C9A84C" />
-          </TouchableOpacity>
-        )}
+        <HomeAdhkarCard window={adhkarWindow} />
 
         {/* ── TODAY'S DHIKR ── */}
-        <TouchableOpacity
-          style={[styles.dhikrCard, { backgroundColor: theme.card, borderColor: theme.border }]}
-          onPress={() => router.push({ pathname: "/dhikr", params: { id: dhikr.id } } as any)}
-          activeOpacity={0.9}
-        >
-          <ImageBackground resizeMethod="resize"
-            source={require("../../assets/images/prayer-mosque.jpg")}
-            style={StyleSheet.absoluteFill}
-            imageStyle={{ opacity: 0.08, borderRadius: ui.radius }}
-          />
-          <View style={styles.dhikrHeader}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <View style={styles.dhikrIconBox}>
-                <AppIcon name="mosque" size={16} color="#fff" />
-              </View>
-              <Text style={[styles.dhikrLabel, { color: theme.text }]}>{t("dk_todayLabel")}</Text>
-            </View>
-            <TouchableOpacity onPress={() => setDhikrFaved(!dhikrFaved)}>
-              <Ionicons name={dhikrFaved ? "heart" : "heart-outline"} size={20} color={dhikrFaved ? "#C9A84C" : theme.textSecondary} />
-            </TouchableOpacity>
-          </View>
-          <GlowText style={styles.dhikrArabic}>{dhikr.arabic}</GlowText>
-          <Text style={styles.dhikrTranslit}>&apos;{dhikr.translit}&apos;</Text>
-          <Text style={[styles.dhikrMeaning, { color: theme.textSecondary }]}>({dhikr.meaning})</Text>
-          <Text style={styles.dhikrCountHint}>{t("dk_countHint")}</Text>
-        </TouchableOpacity>
+        <HomeDhikrCard dhikr={dhikr} faved={dhikrFaved} onToggleFav={() => setDhikrFaved(!dhikrFaved)} />
+
+        {/* ── QUICK ACCESS: one wide box that slides slowly on its own ── */}
+        <QuickAccessCard />
 
         {/* ── QURAN PREVIEW (Mulk at night, Kahf on Friday, else last read) ── */}
         {premium.isPremium && quranGoal ? (
@@ -843,100 +757,14 @@ export default function HomeScreen() {
           <QuranHomePlayer />
         </View>
 
-        {/* ── ISLAMIC (HIJRI) CALENDAR ── */}
-        <TouchableOpacity
-          style={[styles.hijriCard, { backgroundColor: theme.card, borderColor: theme.border }]}
-          onPress={() => router.push("/islamic-calendar")}
-          activeOpacity={0.85}
-          accessibilityRole="button"
-          accessibilityLabel={`${t("islamicCalendarTitle")}, ${t(hijriMonthKey(hijriToday.month), { defaultValue: hijriToday.monthName })} ${hijriToday.day}`}
-        >
-          <View style={styles.hijriCardHeader}>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.hijriCardLabel, { color: theme.textSecondary }]}>
-                {t("islamicCalendarTitle")}
-              </Text>
-              <Text style={[styles.hijriMonthName, { color: theme.text }]} numberOfLines={1}>
-                {t(hijriMonthKey(hijriToday.month), { defaultValue: hijriToday.monthName })}{" "}
-                <Text style={styles.hijriYear}>{t("hijriAh", { year: hijriToday.year })}</Text>
-              </Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color="#C9A84C" />
-          </View>
-
-          <View pointerEvents="none">
-            <View style={styles.hijriWeekdayRow}>
-              {HIJRI_WEEKDAY_LABELS.map((d, i) => (
-                <Text key={`${d}-${i}`} style={styles.hijriWeekdayText}>
-                  {t(`hijriWeekday${i}`)}
-                </Text>
-              ))}
-            </View>
-            <View style={styles.hijriDaysGrid}>
-              {Array.from({ length: hijriMonthGrid.firstWeekday }).map((_, i) => (
-                <View key={`empty-${i}`} style={styles.hijriDayCell} />
-              ))}
-              {hijriMonthGrid.days.map(day => {
-                const isToday =
-                  day.hijriDay === hijriToday.day &&
-                  day.hijriMonth === hijriToday.month &&
-                  day.hijriYear === hijriToday.year
-                return (
-                  <View
-                    key={`${day.hijriYear}-${day.hijriMonth}-${day.hijriDay}`}
-                    style={[styles.hijriDayCell, isToday && styles.hijriDayCellToday]}
-                  >
-                    <Text
-                      style={[
-                        styles.hijriDayText,
-                        { color: isToday ? "#fff" : theme.text },
-                        isToday && styles.hijriDayTextToday,
-                      ]}
-                    >
-                      {day.hijriDay}
-                    </Text>
-                  </View>
-                )
-              })}
-            </View>
-          </View>
-        </TouchableOpacity>
+        {/* ── ISLAMIC (HIJRI) CALENDAR: this week + next event ── */}
+        <HomeCalendarCard />
 
         {/* ── DAILY QUIZ (Premium): below the Islamic calendar ── */}
-        <TouchableOpacity
-          style={[styles.adhkarHomeCard, { backgroundColor: theme.card, borderColor: theme.border }]}
-          onPress={() => router.push("/quiz" as any)}
-          activeOpacity={0.85}
-        >
-          <View style={[styles.adhkarHomeIcon, { backgroundColor: "rgba(30,58,95,0.12)" }]}>
-            <Ionicons name="school" size={21} color={ICON_GOLD} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.adhkarHomeTitle, { color: theme.text }]}>
-              {t("dq_title")}{!premium.isPremium ? "  ★" : ""}
-            </Text>
-            <Text style={[styles.adhkarHomeSub, { color: theme.textSecondary }]}>
-              {new Date().getDay() === 5 ? t("dq_homeFriday") : t("dq_homeSub")}
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={18} color="#C9A84C" />
-        </TouchableOpacity>
-
-        {/* ── QUICK ACCESS ── */}
-        <View style={styles.qaHeader}>
-          <Text style={[styles.qaTitle, { color: theme.text }]}>{t("quickAccess")}</Text>
-          <TouchableOpacity><Text style={styles.qaViewAll}>{t("seeAll")}</Text></TouchableOpacity>
-        </View>
-        <ScrollView keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.qaRow}>
-          <QuickItem icon="cube-outline" label={t("umrahGuide")} onPress={() => router.push("/umrah-guide" as any)} theme={theme} color="#B45309" />
-          <QuickItem icon="moon-outline" label={t("hajj")} onPress={() => router.push("/hajj" as any)} theme={theme} color="#C9A84C" />
-          <QuickItem icon="map-outline" label={t("maps")} onPress={() => router.push("/(tabs)/maps" as any)} theme={theme} color="#E11D48" />
-          <QuickItem icon="hand-left-outline" label={t("duas")} onPress={() => router.push("/duas" as any)} theme={theme} color="#0D9488" />
-          <QuickItem icon="bus-outline" label={t("services")} onPress={() => router.push("/(tabs)/services" as any)} theme={theme} color="#0284C7" />
-        </ScrollView>
+        <HomeQuizCard isPremium={premium.isPremium} />
 
         {/* ── MAIDABO FOUNDATION ── */}
-        <View style={styles.donateCard}>
+        <View style={[styles.donateCard, isDark && { backgroundColor: "#2A2416", borderColor: "rgba(201,168,76,0.45)" }]}>
           <View style={styles.donateTopRow}>
             <Image resizeMethod="resize"
               source={require("../../assets/images/project.png")}
@@ -1086,87 +914,6 @@ const styles = StyleSheet.create({
   progressPercent: { color: "#C9A84C", fontSize: 11, marginTop: 4, fontWeight: "600" },
   journeyArrow: { width: 32, height: 32, borderRadius: 16, backgroundColor: "rgba(0,0,0,0.06)", alignItems: "center", justifyContent: "center" },
 
-  // Timed Adhkar card (under Umrah Journey)
-  adhkarHomeCard: {
-    marginHorizontal: 16,
-    marginTop: 10,
-    borderRadius: ui.radius,
-    padding: ui.cardPad,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    borderWidth: 0.5,
-    borderLeftWidth: 3,
-    borderLeftColor: "#C9A84C",
-  },
-  adhkarHomeIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  adhkarHomeTitle: { fontSize: 14, fontWeight: "700", marginBottom: 2 },
-  adhkarHomeSub: { fontSize: 12, lineHeight: 16 },
-
-  // Dhikr card
-  dhikrCard: { marginHorizontal: 16, marginTop: 14, borderRadius: ui.radius, padding: 20, borderWidth: ui.hairline, overflow: "hidden", ...cardShadow },
-  dhikrHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
-  dhikrIconBox: { width: 32, height: 32, borderRadius: 16, backgroundColor: "#2D6A4F", alignItems: "center", justifyContent: "center" },
-  dhikrLabel: { fontSize: 15, fontWeight: "600" },
-  dhikrArabic: { fontSize: 28, color: "#1E3A5F", textAlign: "center", lineHeight: 50, marginBottom: 8 },
-  dhikrTranslit: { color: "#C9A84C", fontSize: 14, textAlign: "center", fontStyle: "italic", marginBottom: 4 },
-  dhikrMeaning: { fontSize: 13, textAlign: "center" },
-  dhikrCountHint: { color: "#C9A84C", fontSize: 11, fontWeight: "700", textAlign: "center", marginTop: 8 },
-
-  // Hijri calendar card (mini month preview)
-  hijriCard: {
-    marginHorizontal: 16,
-    marginTop: 14,
-    borderRadius: ui.radius,
-    padding: 16,
-    borderWidth: ui.hairline,
-    ...cardShadow,
-  },
-  hijriCardHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 10,
-    gap: 8,
-  },
-  hijriCardLabel: { fontSize: 12, fontWeight: "600", marginBottom: 2 },
-  hijriMonthName: { fontSize: 16, fontWeight: "700" },
-  hijriYear: { fontSize: 13, color: "#C9A84C", fontWeight: "600" },
-  hijriWeekdayRow: { flexDirection: "row", marginBottom: 4 },
-  hijriWeekdayText: {
-    flex: 1,
-    textAlign: "center",
-    fontSize: 9,
-    fontWeight: "600",
-    color: "#C9A84C",
-  },
-  hijriDaysGrid: { flexDirection: "row", flexWrap: "wrap" },
-  hijriDayCell: {
-    width: "14.28%",
-    alignItems: "center",
-    justifyContent: "center",
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  hijriDayCellToday: {
-    backgroundColor: "#1E3A5F",
-    borderWidth: 1.5,
-    borderColor: "#C9A84C",
-  },
-  hijriDayText: { fontSize: 12, fontWeight: "600" },
-  hijriDayTextToday: { color: "#fff", fontWeight: "700" },
-
-  // Quick Access
-  qaHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginHorizontal: 16, marginTop: 20, marginBottom: 12 },
-  qaTitle: { fontSize: 17, fontWeight: "bold" },
-  qaViewAll: { color: "#C9A84C", fontSize: 13, fontWeight: "600" },
-  qaRow: { paddingHorizontal: 16, gap: 12 },
-
   // Maidabo + bookings
   sectionTitle: { fontSize: 17, fontWeight: "bold", marginBottom: 12 },
   bookingsSection: { marginHorizontal: 16, marginTop: 20 },
@@ -1199,11 +946,6 @@ const styles = StyleSheet.create({
   donateBtnText: { color: "#1E3A5F", fontSize: 15, fontWeight: "bold" },
 })
 
-const qaStyles = StyleSheet.create({
-  item: { width: 96, alignItems: "center", borderRadius: 18, paddingVertical: 14, paddingHorizontal: 10, borderWidth: 0.5 },
-  iconBox: { width: 52, height: 52, borderRadius: 14, backgroundColor: "rgba(30,58,95,0.08)", alignItems: "center", justifyContent: "center", marginBottom: 8 },
-  label: { fontSize: 13, textAlign: "center", fontWeight: "700" },
-})
 
 const bookingStyles = StyleSheet.create({
   card: { borderRadius: ui.radius, padding: ui.cardPad, marginBottom: 12, borderWidth: ui.hairline, ...cardShadow },

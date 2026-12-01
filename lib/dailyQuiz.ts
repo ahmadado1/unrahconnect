@@ -1,135 +1,187 @@
 // Daily Islamic Quiz (Premium).
-// Monday to Thursday: a regular quiz; Friday: a Friday special (Jumu'ah, Al-Kahf...).
-// Saturday and Sunday: rest, unless the user missed quizzes this week; then a catch-up quiz. Each user goes through the sets in order, so questions never
-// repeat; new sets are added on the server (table quiz_sets) without an app update.
-// Results are saved on the account (quiz_results) for the progress screen.
+// Each weekday has a topic: Mon Quran, Tue Prophets & Seerah, Wed Hajj & Umrah, Thu Fiqh & daily life,
+// Fri Friday special. Weekend: a mixed catch-up quiz, only if fewer than 5 quizzes were done this week.
+// Questions live on the server (table quiz_questions) and are fetched only when the quiz opens:
+// 10 questions this user has never seen (RPC quiz_next). When a topic runs low, the app asks the
+// server to write more (edge function quiz-refill: AI writes them, a second AI pass checks them).
+// Users can report a wrong question; 3 reports hide it for everyone.
 import { safeStorage } from "./safeStorage"
 import { getUserFast, supabase } from "./supabase"
 
-export type QuizKind = "regular" | "friday"
-export type QuizQuestion = { q: string; options: string[]; answer: number; explain: string; source?: string }
-export type QuizSet = { id: number; kind: QuizKind; seq: number; title: string; questions: QuizQuestion[] }
-export type QuizResult = { set_id: number; score: number; total: number; completed_at: string }
+export type QuizTopic = "quran" | "prophets" | "hajj" | "fiqh" | "friday" | "mixed"
+export type QuizQuestion = { id: number; q: string; options: string[]; answer: number; explain: string; source?: string }
+export type DailyQuiz = { topic: QuizTopic; day: string; questions: QuizQuestion[] }
+export type QuizResult = { id?: number; topic: QuizTopic; day: string; score: number; total: number; completed_at: string }
 
 export type QuizToday =
-  | { state: "ready"; set: QuizSet; catchUp?: boolean }
-  | { state: "done"; result: QuizResult; set: QuizSet | null }
+  | { state: "ready"; quiz: DailyQuiz; catchUp?: boolean }
+  | { state: "done"; result: QuizResult }
   | { state: "rest"; nextDay: "monday" }
-  | { state: "empty" }
+  | { state: "empty"; topic: QuizTopic }
   | { state: "offline" }
 
-const CACHE_KEY = "quiz_sets_cache_v1"
+/** Weekday topics, Monday to Friday (used by the home card too). */
+export const WEEK_TOPICS: { day: number; topic: QuizTopic }[] = [
+  { day: 1, topic: "quran" },
+  { day: 2, topic: "prophets" },
+  { day: 3, topic: "hajj" },
+  { day: 4, topic: "fiqh" },
+  { day: 5, topic: "friday" },
+]
 
-/** Which quiz (if any) today: Fri = Friday special, Mon–Thu = regular, weekend = rest. */
-export function quizKindFor(date = new Date()): QuizKind | null {
-  const d = date.getDay() // 0 Sunday … 6 Saturday
-  if (d === 5) return "friday"
-  if (d >= 1 && d <= 4) return "regular"
-  return null
+/** Today's topic, or null at the weekend. */
+export function topicFor(date = new Date()): QuizTopic | null {
+  return WEEK_TOPICS.find(w => w.day === date.getDay())?.topic ?? null
 }
 
-function localDay(date: Date) {
+/** Kept for older callers: "friday" on Friday, "regular" Mon–Thu, null at the weekend. */
+export function quizKindFor(date = new Date()): "regular" | "friday" | null {
+  const t = topicFor(date)
+  return t === null ? null : t === "friday" ? "friday" : "regular"
+}
+
+export function localDay(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
-}
-
-/** The set in the user's language (falls back to English). */
-function localized(row: any, lang: string): QuizSet {
-  const tr = row?.translations?.[lang]
-  const questions: QuizQuestion[] = (row.questions as QuizQuestion[]).map((q, i) => {
-    const t = tr?.questions?.[i]
-    return t ? { ...q, q: t.q || q.q, options: t.options?.length === 4 ? t.options : q.options, explain: t.explain || q.explain } : q
-  })
-  return { id: row.id, kind: row.kind, seq: row.seq, title: tr?.title || row.title, questions }
-}
-
-async function loadSets(): Promise<any[] | null> {
-  try {
-    const { data, error } = await supabase
-      .from("quiz_sets")
-      .select("id, kind, seq, title, questions, translations")
-      .order("seq", { ascending: true })
-    if (error) throw error
-    void safeStorage.setItem(CACHE_KEY, JSON.stringify(data ?? [])).catch(() => {})
-    return data ?? []
-  } catch {
-    try {
-      const raw = await safeStorage.getItem(CACHE_KEY)
-      return raw ? JSON.parse(raw) : null
-    } catch {
-      return null
-    }
-  }
 }
 
 /** Monday 00:00 of this week (local time). */
 export function weekStart(now = new Date()) {
   const d = new Date(now.getFullYear(), now.getMonth(), now.getDate())
-  const back = (d.getDay() + 6) % 7 // Monday = 0
-  d.setDate(d.getDate() - back)
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
   return d
 }
 
 /** Quizzes done since Monday. */
 export function doneThisWeek(results: QuizResult[], now = new Date()) {
-  const start = weekStart(now).getTime()
-  return results.filter(r => new Date(r.completed_at).getTime() >= start).length
+  const start = localDay(weekStart(now))
+  return results.filter(r => r.day >= start).length
+}
+
+const RESULTS_CACHE = "quiz_results_cache_v2"
+const todayKey = (day: string) => `quiz_today_v2_${day}`
+
+/** The question in the user's language (falls back to English). */
+function localized(row: any, lang: string): QuizQuestion {
+  const tr = row?.translations?.[lang]
+  const options: string[] = Array.isArray(row.options) ? row.options : []
+  return {
+    id: Number(row.id),
+    q: tr?.q || row.q,
+    options: Array.isArray(tr?.options) && tr.options.length === options.length ? tr.options : options,
+    answer: Number(row.answer),
+    explain: tr?.explain || row.explain,
+    source: row.source || "",
+  }
 }
 
 export async function loadMyResults(): Promise<QuizResult[]> {
   const { data: { user } } = await getUserFast()
   if (!user) return []
-  const { data, error } = await supabase
-    .from("quiz_results")
-    .select("set_id, score, total, completed_at")
-    .eq("user_id", user.id)
-    .order("completed_at", { ascending: false })
-  if (error) return []
-  return (data ?? []) as QuizResult[]
+  try {
+    const { data, error } = await supabase
+      .from("quiz_attempts")
+      .select("id, topic, day, score, total, completed_at")
+      .eq("user_id", user.id)
+      .order("completed_at", { ascending: false })
+      .limit(200)
+    if (error) throw error
+    void safeStorage.setItem(RESULTS_CACHE, JSON.stringify(data ?? [])).catch(() => {})
+    return (data ?? []) as QuizResult[]
+  } catch {
+    try {
+      const raw = await safeStorage.getItem(RESULTS_CACHE)
+      return raw ? JSON.parse(raw) : []
+    } catch {
+      return []
+    }
+  }
 }
 
-export async function loadToday(lang: string, now = new Date()): Promise<{ today: QuizToday; results: QuizResult[]; sets: Map<number, QuizSet> }> {
-  const [rows, results] = await Promise.all([loadSets(), loadMyResults()])
-  const sets = new Map<number, QuizSet>()
-  for (const row of rows ?? []) sets.set(row.id, localized(row, lang))
-  if (!rows) return { today: { state: "offline" }, results, sets }
-  const kind = quizKindFor(now)
-  const doneToday = results.find(r => localDay(new Date(r.completed_at)) === localDay(now))
-  if (doneToday) return { today: { state: "done", result: doneToday, set: sets.get(doneToday.set_id) ?? null }, results, sets }
-  // Weekend: a catch-up quiz if fewer than 5 quizzes were done this week.
-  const catchUp = !kind && doneThisWeek(results, now) < 5
-  if (!kind && !catchUp) return { today: { state: "rest", nextDay: "monday" }, results, sets }
-  const wanted: QuizKind = kind ?? "regular"
-  const done = new Set(results.map(r => r.set_id))
-  const next = [...sets.values()].filter(s => s.kind === wanted && !done.has(s.id)).sort((a, b) => a.seq - b.seq)[0]
-  return { today: next ? { state: "ready", set: next, catchUp } : { state: "empty" }, results, sets }
+/** Ask the server to write more questions for a topic (runs in the background, never blocks). */
+function refill(topic: QuizTopic) {
+  void supabase.functions.invoke("quiz-refill", { body: { topic } }).catch(() => {})
 }
 
-export async function saveResult(set: QuizSet, answers: number[]) {
+/** 10 questions this user hasn't seen. Today's set is kept on the phone, so reopening shows the same one. */
+async function fetchQuiz(topic: QuizTopic, day: string, lang: string): Promise<DailyQuiz | "offline" | "empty"> {
+  try {
+    const raw = await safeStorage.getItem(todayKey(day))
+    if (raw) {
+      const saved = JSON.parse(raw)
+      if (saved?.topic === topic && Array.isArray(saved.rows) && saved.rows.length) {
+        return { topic, day, questions: saved.rows.map((r: any) => localized(r, lang)) }
+      }
+    }
+  } catch {}
+  const { data, error } = await supabase.rpc("quiz_next", { p_topic: topic, p_n: 10 })
+  if (error) return "offline"
+  const rows: any[] = data?.questions ?? []
+  const remaining = Number(data?.remaining ?? 0)
+  // Running low (fewer than 2 more quizzes left on this topic): write more in the background.
+  if (remaining < 20) refill(topic)
+  if (rows.length < 5) return "empty"
+  void safeStorage.setItem(todayKey(day), JSON.stringify({ topic, rows })).catch(() => {})
+  return { topic, day, questions: rows.map(r => localized(r, lang)) }
+}
+
+export async function loadToday(lang: string, now = new Date()): Promise<{ today: QuizToday; results: QuizResult[] }> {
+  const results = await loadMyResults()
+  const day = localDay(now)
+  const doneToday = results.find(r => r.day === day)
+  if (doneToday) return { today: { state: "done", result: doneToday }, results }
+  const weekday = topicFor(now)
+  const catchUp = !weekday && doneThisWeek(results, now) < 5
+  if (!weekday && !catchUp) return { today: { state: "rest", nextDay: "monday" }, results }
+  const topic: QuizTopic = weekday ?? "mixed"
+  const quiz = await fetchQuiz(topic, day, lang)
+  if (quiz === "offline") return { today: { state: "offline" }, results }
+  if (quiz === "empty") return { today: { state: "empty", topic }, results }
+  return { today: { state: "ready", quiz, catchUp }, results }
+}
+
+export async function saveResult(quiz: DailyQuiz, answers: number[]): Promise<QuizResult> {
   const { data: { user } } = await getUserFast()
   if (!user) throw new Error("login")
-  const score = answers.filter((a, i) => a === set.questions[i]?.answer).length
-  const { error } = await supabase.from("quiz_results").upsert(
-    { user_id: user.id, set_id: set.id, score, total: set.questions.length, answers, completed_at: new Date().toISOString() },
-    { onConflict: "user_id,set_id" },
-  )
+  const score = answers.filter((a, i) => a === quiz.questions[i]?.answer).length
+  const row = {
+    user_id: user.id,
+    topic: quiz.topic,
+    day: quiz.day,
+    question_ids: quiz.questions.map(q => q.id),
+    answers,
+    score,
+    total: quiz.questions.length,
+    completed_at: new Date().toISOString(),
+  }
+  const { error } = await supabase.from("quiz_attempts").upsert(row, { onConflict: "user_id,day" })
   if (error) throw new Error(error.message)
-  return score
+  void safeStorage.removeItem(todayKey(quiz.day)).catch(() => {})
+  return { topic: quiz.topic, day: quiz.day, score, total: row.total, completed_at: row.completed_at }
 }
 
-/** Progress: quizzes done, accuracy, current streak (weekends don't break it), best score. */
+/** "This question is wrong": 3 reports from different users hide it for everyone. */
+export async function reportQuestion(id: number, reason: string) {
+  const { error } = await supabase.rpc("quiz_report", { p_question: id, p_reason: reason.slice(0, 300) })
+  if (error) throw new Error(error.message)
+}
+
+/** Progress: quizzes done, accuracy, current streak (weekends don't break it), best score, last score. */
 export function quizStats(results: QuizResult[], now = new Date()) {
   const quizzes = results.length
   const correct = results.reduce((n, r) => n + r.score, 0)
   const asked = results.reduce((n, r) => n + r.total, 0)
   const accuracy = asked ? Math.round((correct / asked) * 100) : 0
   const best = results.reduce((m, r) => Math.max(m, r.total ? Math.round((r.score / r.total) * 100) : 0), 0)
-  const days = new Set(results.map(r => localDay(new Date(r.completed_at))))
+  const last = results[0] ?? null
+  const days = new Set(results.map(r => r.day))
   let streak = 0
   const d = new Date(now.getFullYear(), now.getMonth(), now.getDate())
   // Today not done yet doesn't break the streak.
   if (!days.has(localDay(d))) d.setDate(d.getDate() - 1)
   for (let guard = 0; guard < 400; guard++) {
-    if (quizKindFor(d) === null) {
+    if (topicFor(d) === null) {
+      // Weekend: a catch-up quiz counts, an empty weekend doesn't break the streak.
+      if (days.has(localDay(d))) streak++
       d.setDate(d.getDate() - 1)
       continue
     }
@@ -137,5 +189,5 @@ export function quizStats(results: QuizResult[], now = new Date()) {
     streak++
     d.setDate(d.getDate() - 1)
   }
-  return { quizzes, correct, asked, accuracy, best, streak }
+  return { quizzes, correct, asked, accuracy, best, streak, last }
 }

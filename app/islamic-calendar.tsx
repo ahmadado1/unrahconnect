@@ -42,7 +42,9 @@ const FILTERS = [
 function EventCard({ event, theme }: { event: IslamicEvent; theme: any }) {
   const { t } = useTranslation()
   const [expanded, setExpanded] = useState(false)
-  const colors = CATEGORY_COLORS[event.category]
+  const base = CATEGORY_COLORS[event.category]
+  // Navy text disappears on dark cards: use a light blue there.
+  const colors = theme.dark && base.text === "#1E3A5F" ? { bg: "rgba(157,183,217,0.14)", border: "rgba(157,183,217,0.35)", text: "#9DB7D9" } : base
   const today = new Date()
   const eventDate = new Date(event.gregorianDate)
   const isUpcoming = eventDate >= today
@@ -196,7 +198,7 @@ export default function IslamicCalendarScreen() {
         <View style={[styles.calendarCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
           <View style={styles.calNavRow}>
             <TouchableOpacity onPress={prevMonth} style={styles.calNavBtn} accessibilityRole="button">
-              <Ionicons name="chevron-back" size={20} color="#1E3A5F" />
+              <Ionicons name="chevron-back" size={20} color={theme.text} />
             </TouchableOpacity>
             <View style={styles.calMonthInfo}>
               <Text style={[styles.calMonthHijri, { color: theme.text }]}>
@@ -207,7 +209,7 @@ export default function IslamicCalendarScreen() {
               </Text>
             </View>
             <TouchableOpacity onPress={nextMonth} style={styles.calNavBtn} accessibilityRole="button">
-              <Ionicons name="chevron-forward" size={20} color="#1E3A5F" />
+              <Ionicons name="chevron-forward" size={20} color={theme.text} />
             </TouchableOpacity>
           </View>
 
@@ -288,10 +290,10 @@ export default function IslamicCalendarScreen() {
           {FILTERS.map(f => (
             <TouchableOpacity
               key={f.id}
-              style={[styles.pill, { borderColor: "#1E3A5F" }, activeFilter === f.id && styles.pillActive]}
+              style={[styles.pill, { borderColor: theme.dark ? theme.border : "#1E3A5F" }, activeFilter === f.id && styles.pillActive]}
               onPress={() => setActiveFilter(f.id)}
             >
-              <Text style={[styles.pillText, { color: "#1E3A5F" }, activeFilter === f.id && styles.pillTextActive]}>
+              <Text style={[styles.pillText, { color: theme.text }, activeFilter === f.id && styles.pillTextActive]}>
                 {t(f.labelKey)}
               </Text>
             </TouchableOpacity>

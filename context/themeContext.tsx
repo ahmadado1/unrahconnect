@@ -20,20 +20,21 @@ const lightTheme = {
   error: "#E24B4A",
 }
 
+// Dark mode: deep navy page, blue-grey cards and gold accents (no plain grey/black).
 const darkTheme = {
     dark: true,
   background: "#0F1923",
-  surface: "#1A1A1A",
-  header: "#111827",
-  headerSecondary: "#1F2937",
-  text: "#F9FAFB",
-  textSecondary: "#9CA3AF",
-  textMuted: "#6B7280",
+  surface: "#18222F",
+  header: "#142131",
+  headerSecondary: "#1E2A3A",
+  text: "#F5F7FA",
+  textSecondary: "#9AA6B6",
+  textMuted: "#6E7D90",
   gold: "#C9A84C",
-  border: "#374151",
+  border: "#2B3A4E",
   card: "#1E2A3A",
-  inputBg: "#1F2937",
-  overlay: "rgba(0,0,0,0.7)",
+  inputBg: "#243245",
+  overlay: "rgba(5,10,16,0.72)",
   success: "#2D6A4F",
   error: "#E24B4A",
 }
