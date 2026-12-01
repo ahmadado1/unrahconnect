@@ -28,6 +28,7 @@ const FEATURES: { icon: keyof typeof Ionicons.glyphMap; key: string }[] = [
   { icon: "notifications", key: "pw_f5" },
   { icon: "sparkles", key: "pw_f6" },
   { icon: "flag", key: "pw_f7" },
+  { icon: "school", key: "pw_f12" },
   { icon: "musical-notes", key: "pw_f11" },
   { icon: "sync", key: "pw_f8" },
   { icon: "airplane", key: "pw_f9" },

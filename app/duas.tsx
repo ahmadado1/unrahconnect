@@ -462,19 +462,43 @@ export default function DuasScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.list}
       >
+        {/* Morning and evening adhkar: always here (Home only shows them at their times) */}
+        <View style={styles.adhkarRow}>
+          <TouchableOpacity
+            style={[styles.adhkarCard, { backgroundColor: theme.card, borderColor: theme.border }]}
+            onPress={() => router.push("/MorningAdhkarScreen" as any)}
+            activeOpacity={0.85}
+          >
+            <View style={[styles.adhkarIcon, { backgroundColor: "rgba(201,168,76,0.18)" }]}>
+              <AppIcon name="sunny" size={20} color={ICON_GOLD} />
+            </View>
+            <Text style={[styles.adhkarTitle, { color: theme.text }]} numberOfLines={2}>{i18n.t("morningAdhkarTitle")}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.adhkarCard, { backgroundColor: theme.card, borderColor: theme.border }]}
+            onPress={() => router.push("/EveningAdhkarScreen" as any)}
+            activeOpacity={0.85}
+          >
+            <View style={[styles.adhkarIcon, { backgroundColor: "rgba(30,58,95,0.12)" }]}>
+              <AppIcon name="moon" size={20} color={ICON_GOLD} />
+            </View>
+            <Text style={[styles.adhkarTitle, { color: theme.text }]} numberOfLines={2}>{i18n.t("eveningAdhkarTitle")}</Text>
+          </TouchableOpacity>
+        </View>
+
         {/* Category header */}
         <View style={styles.catHeader}>
           <AppIcon name={currentCategory.icon} size={28} color={ICON_GOLD} />
           <View>
             <Text style={[styles.catTitle, { color: theme.text }]}>{i18n.t(`duaCat_${currentCategory.id}`)}</Text>
             <Text style={[styles.catCount, { color: theme.textSecondary }]}>
-              {currentCategory.duas.length} duas
+              {i18n.t("duaCount", { count: currentCategory.duas.length })}
             </Text>
           </View>
         </View>
 
         <Text style={[styles.tapHint, { color: theme.textSecondary }]}>
-          Tap any dua to expand
+          {i18n.t("duaTapHint")}
         </Text>
 
         {currentCategory.duas.map(dua => (
@@ -509,6 +533,12 @@ const styles = StyleSheet.create({
 
   // List
   list: { padding: 16 },
+
+  // Adhkar shortcuts
+  adhkarRow: { flexDirection: "row", gap: 10, marginBottom: 18 },
+  adhkarCard: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 16, borderWidth: 0.5, padding: 12 },
+  adhkarIcon: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center" },
+  adhkarTitle: { flex: 1, fontSize: 14, fontWeight: "700" },
 
   // Category header
   catHeader: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 6 },

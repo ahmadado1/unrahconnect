@@ -149,8 +149,26 @@ async function runSync({ force }: { force?: boolean }) {
       else toSet.push([key, entry.v])
       local[key] = entry.v
     }
+    // Language: older backups may not have it. Then use the language saved on the account
+    // itself (user_metadata.language), so logging back into your own account brings your
+    // language back instead of keeping the last account's one.
+    if (switchedAccount && !cloud["language"]) {
+      const accountLang = String(user.user_metadata?.language || "").slice(0, 2)
+      if (accountLang && accountLang !== local["language"]) {
+        toSet.push(["language", accountLang])
+        local["language"] = accountLang
+      }
+    }
     if (toSet.length) await AsyncStorage.multiSet(toSet)
     if (toRemove.length) await AsyncStorage.multiRemove(toRemove)
+    // Switch the app's language straight away (also in development, where there is no restart).
+    const restoredLang = toSet.find(([key]) => key === "language")?.[1]
+    if (restoredLang) {
+      try {
+        const { default: i18n } = await import("@/i18n")
+        if (i18n.language !== restoredLang) await i18n.changeLanguage(restoredLang)
+      } catch {}
+    }
 
     // 3. PUSH: send what changed here (newest change wins).
     let next = cloud

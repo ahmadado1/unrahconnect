@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from "react"
+import { useContext, useEffect, useRef, useState } from "react"
 import { StyleSheet, Text, View } from "react-native"
 // Gesture-handler Pressable: the Mushaf pages sit in a gesture-handler pager (swipe between
 // pages), where the normal React Native Pressable often loses the tap to the swipe.
 import { Pressable } from "react-native-gesture-handler"
 import { toArabicIndic } from "../../lib/mushafFontSize"
 import { useMushafPalette } from "../../lib/mushafReader"
+import { MushafLineContext, verseKeyOfPieceKey } from "../../lib/mushafSpot"
 import {
   mushafFontMetrics,
   mushafWordText,
@@ -77,6 +78,9 @@ export default function MushafFittedLine({
   onVersePress?: (verseKey: string) => void
 }) {
   const pal = useMushafPalette()
+  // Lines tell the page where they are (for "where am I in this page").
+  const lineRegistry = useContext(MushafLineContext)
+  const lineViews = useRef(new Map<string, View | null>())
   const { fontSize: wordSize, lineHeight } = mushafFontMetrics(mushafFont, fontSize)
   const gap = Math.max(4, Math.round(fontSize * 0.16))
   const [boxWidth, setBoxWidth] = useState(0)
@@ -211,11 +215,19 @@ export default function MushafFittedLine({
               return (
                 <View
                   key={line.map(piece => piece.key).join("|")}
-                  ref={isAnchorStart ? anchorRef : undefined}
-                  collapsable={isAnchorStart ? false : undefined}
+                  ref={el => {
+                    lineViews.current.set(`${block.key}:${index}`, el)
+                    if (isAnchorStart && anchorRef) anchorRef.current = el
+                  }}
+                  collapsable={false}
                   onLayout={() => {
                     markLineLaidOut(index)
                     if (isAnchorStart) onAnchorLayout?.()
+                    const first = line.find(piece => piece.type === "word") ?? line[0]
+                    if (lineRegistry && first) {
+                      const lineKey = `${block.key}:${index}`
+                      lineRegistry.report(lineKey, verseKeyOfPieceKey(first.key), lineViews.current.get(lineKey) ?? null)
+                    }
                   }}
                   style={[
                     styles.line,

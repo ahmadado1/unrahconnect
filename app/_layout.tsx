@@ -135,6 +135,8 @@ export default function RootLayout() {
       router.push("/miqat-alert" as any)
     } else if (identifier === "my-duas-arafah" || data?.screen === "makkah-companion") {
       router.push({ pathname: "/makkah-companion", params: { tab: String(data?.tab ?? "duas") } } as any)
+    } else if (identifier.startsWith("quiz-") || data?.screen === "quiz") {
+      router.push("/quiz" as any)
     } else if (identifier.startsWith("quran-goal") || data?.screen === "quran-goal") {
       // Quran goal reminder → the next unread page of the goal
       void (async () => {
@@ -232,6 +234,7 @@ export default function RootLayout() {
           await scheduleAlKahfReminder().catch(console.log)
           await scheduleSalawatReminder().catch(console.log)
           await scheduleQuranGoalReminders().catch(console.log)
+          await import("@/lib/notifications").then(m => m.scheduleQuizReminders()).catch(console.log)
           await import("@/lib/makkahCompanion").then(m => m.scheduleArafahDuaReminder()).catch(console.log)
           await scheduleDailyVerseNotification().catch(console.log)
           await scheduleJourneyReminders().catch(console.log)
@@ -296,7 +299,9 @@ export default function RootLayout() {
       // Keep RevenueCat on the same account as the app (purchases belong to the account).
       if (event === "SIGNED_IN" && session?.user?.id) setTimeout(() => void loginPurchases(session.user.id), 0)
       // Keep the account's language up to date (used for emails in the user's language).
-      if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && session) setTimeout(() => void syncUserLanguage(i18n.language), 0)
+      // Only at app start: right after a login, the account's own language is restored first
+      // (cloud backup), so the previous account's language is never written onto this one.
+      if (event === "INITIAL_SESSION" && session) setTimeout(() => void syncUserLanguage(i18n.language), 0)
       if (event === "SIGNED_OUT") setTimeout(() => void logoutPurchases(), 0)
       // Push token for agency announcements (saved to the account).
       if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && session?.user?.id) {

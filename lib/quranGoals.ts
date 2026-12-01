@@ -16,7 +16,7 @@
 // column goal), so they survive a new phone.
 import { JUZ_START_PAGES } from "./mushafJuz"
 import { MUSHAF_PAGES, surahPageRange } from "./quranPages"
-import { getSurahMeta } from "./quranSurahMeta"
+import { ayahCountForSurah, getSurahMeta } from "./quranSurahMeta"
 import { safeStorage } from "./safeStorage"
 import { supabase } from "./supabase"
 
@@ -259,12 +259,48 @@ export async function endGoal(id?: string) {
   await save(goals)
 }
 
+/** First ayah of each Juz (standard Madani division). */
+const JUZ_START_VERSES: [number, number][] = [
+  [1, 1], [2, 142], [2, 253], [3, 93], [4, 24], [4, 148], [5, 82], [6, 111], [7, 88], [8, 41],
+  [9, 93], [11, 6], [12, 53], [15, 1], [17, 1], [18, 75], [21, 1], [23, 1], [25, 21], [27, 56],
+  [29, 46], [33, 31], [36, 28], [39, 32], [41, 47], [46, 1], [51, 31], [58, 1], [67, 1], [78, 1],
+]
+
+/** The ayah just before (surah, ayah). */
+function previousVerse(surah: number, ayah: number): [number, number] {
+  if (ayah > 1) return [surah, ayah - 1]
+  const prev = Math.max(1, surah - 1)
+  return [prev, ayahCountForSurah(prev)]
+}
+
 /**
- * Mark pages as read (called by the Quran reader). Counts for every running goal that has the page.
+ * The last ayah of the goal: the goal only finishes when the reader has really reached it,
+ * not as soon as the last page opens (a surah often ends in the middle of a page).
+ */
+export function goalEndVerse(goal: QuranGoal): [number, number] {
+  if (goal.kind === "surah") {
+    const s = Math.min(114, Math.max(1, goal.target ?? 1))
+    return [s, ayahCountForSurah(s)]
+  }
+  if (goal.kind === "juz") {
+    const j = Math.min(30, Math.max(1, goal.target ?? 1))
+    if (j === 30) return [114, 6]
+    const [s, a] = JUZ_START_VERSES[j]
+    return previousVerse(s, a)
+  }
+  return [114, 6]
+}
+
+/**
+ * Mark pages as read (called by the Quran reader).
+ * `reached` = the furthest ayah the reader has seen on screen. When given, the LAST page of a
+ * goal only counts once that ayah is the goal's last ayah or later. Without it (buttons like
+ * "Mark as complete" or "I've read up to here"), pages count straight away. Counts for every running goal that has the page.
  * Returns the goals and the ones that were just finished.
  */
 export async function markPagesRead(
-  pages: number[]
+  pages: number[],
+  reached?: { surah: number; ayah: number } | null,
 ): Promise<{ goals: QuranGoal[]; finished: QuranGoal[]; doneToday: QuranGoal[] }> {
   const goals = await loadGoals()
   const wanted = [...new Set(pages.filter(p => Number.isInteger(p) && p >= 1 && p <= MUSHAF_PAGES))]
@@ -273,6 +309,14 @@ export async function markPagesRead(
   const finished: QuranGoal[] = []
   const doneToday: QuranGoal[] = []
   let changed = false
+  // The goal's last page needs its last ayah to have been seen (see above).
+  const endReached = (goal: QuranGoal) => {
+    if (reached === undefined) return true
+    if (!reached) return false
+    const [es, ea] = goalEndVerse(goal)
+    return reached.surah * 1000 + reached.ayah >= es * 1000 + ea
+  }
+  const allowed = (goal: QuranGoal, p: number) => p !== goal.endPage || endReached(goal)
   const next = goals.map(goal => {
     if (goal.completedAt) return goal
     // Daily goal: count today's pages; when all are read, today is done (streak +1).
@@ -280,7 +324,7 @@ export async function markPagesRead(
       const state = goal.daily.day === today ? goal.daily : { ...goal.daily, day: today, pages: [] }
       if (state.done.includes(today)) return goal
       const have = new Set(state.pages)
-      const fresh = wanted.filter(p => p >= goal.startPage && p <= goal.endPage && !have.has(p))
+      const fresh = wanted.filter(p => p >= goal.startPage && p <= goal.endPage && !have.has(p) && allowed(goal, p))
       if (!fresh.length) return goal
       changed = true
       const nextPages = [...state.pages, ...fresh].sort((a, b) => a - b)
@@ -294,7 +338,7 @@ export async function markPagesRead(
       return updated
     }
     const have = new Set(goal.read)
-    const fresh = wanted.filter(p => p >= goal.startPage && p <= goal.endPage && !have.has(p))
+    const fresh = wanted.filter(p => p >= goal.startPage && p <= goal.endPage && !have.has(p) && allowed(goal, p))
     if (!fresh.length) return goal
     changed = true
     const updated: QuranGoal = {

@@ -117,6 +117,7 @@ export async function refreshPremium(): Promise<PremiumState> {
       void scheduleAlMulkReminder().catch(() => {})
       void scheduleSalawatReminder().catch(() => {})
       void scheduleAlKahfReminder().catch(() => {})
+      void import("./notifications").then(m => m.scheduleQuizReminders()).catch(() => {})
     }
     return stateFrom(until, webOnly, agency)
   } catch (e) {

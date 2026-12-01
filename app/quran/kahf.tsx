@@ -56,7 +56,9 @@ import {
   View,
 } from "react-native"
 import TouchableOpacity from "@/app/components/AppPressable"
-import { FlatList, GestureHandlerRootView } from "react-native-gesture-handler"
+import { FlatList, Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler"
+import Animated, { FadeIn, FadeOut } from "react-native-reanimated"
+import MushafPageTurner, { type PageTurnerHandle } from "@/app/components/MushafPageTurner"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
 const BISMILLAH = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ"
@@ -301,6 +303,18 @@ export default function KahfReadingScreen() {
   const currentPageRef = useRef(currentPage)
   currentPageRef.current = currentPage
 
+  // Full screen reading, like the Quran reader: the bars show on open, then hide.
+  // Tap the middle of the page to show/hide them, tap the edges to turn the page.
+  const [chrome, setChrome] = useState(true)
+  const touchedRef = useRef(false)
+  const turnerRef = useRef<PageTurnerHandle>(null)
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (!touchedRef.current) setChrome(false)
+    }, 2500)
+    return () => clearTimeout(timer)
+  }, [])
+
   /**
    * Same order as the main mushaf: the first Kahf page sits at the end of the
    * pager, so a swipe to the right advances, the way a printed mushaf turns.
@@ -452,6 +466,27 @@ export default function KahfReadingScreen() {
     setCurrentPage(next)
     void saveKahfWeeklyProgress({ pageNumber: next }).then(setProgress)
   }
+  const turnPage = (delta: 1 | -1) => {
+    const next = Math.min(range.end, Math.max(range.start, currentPage + delta))
+    if (next === currentPage) return
+    if (reader.prefs.turn === "turn" && turnerRef.current) turnerRef.current.turn(delta)
+    else goToPage(next)
+  }
+  const onPageTap = (x: number) => {
+    touchedRef.current = true
+    if (chrome) return setChrome(false)
+    if (x < SCREEN_WIDTH * 0.18) turnPage(1)
+    else if (x > SCREEN_WIDTH * 0.82) turnPage(-1)
+    else setChrome(true)
+  }
+  const pageTap = Gesture.Tap()
+    .runOnJS(true)
+    .maxDistance(10)
+    .maxDuration(400)
+    .onEnd((event, success) => {
+      if (success) onPageTap(event.absoluteX)
+    })
+
 
   if (!ready) {
     return (
@@ -464,11 +499,101 @@ export default function KahfReadingScreen() {
     )
   }
 
+  const renderPage = (item: number) => (
+          <KahfPage
+            key={item}
+            pageNumber={item}
+            onVersePress={key => {
+              const [s2, a2] = key.split(":").map(Number)
+              if (s2 && a2) setVerseMenu({ surah: s2, ayah: a2, name: "Al-Kahf" })
+            }}
+            fontsLoaded={fontsLoaded}
+            isLast={item === range.end}
+            completed={Boolean(progress?.completed)}
+            onMaxAyah={onMaxAyah}
+            onMarkComplete={onMarkComplete}
+            pageHeight={pageHeight}
+            fontSize={fontSize}
+            header={
+              // Premium: listen instead of reading. Sits on top of every page and scrolls away,
+              // so the page can be read full screen. Ticks the surah when the recitation ends.
+              <IsolatedSurahListenCard
+                surah={AL_KAHF_SURAH_NUMBER}
+                done={Boolean(progress?.completed)}
+                onListened={onMarkComplete}
+              />
+            }
+          />
+  )
+
   return (
     <MushafPaletteContext.Provider value={pal}>
     <GestureHandlerRootView style={[styles.root, { backgroundColor: pal.page }]}>
       <VerseMenuHost target={verseMenu} onClose={() => setVerseMenu(null)} />
-      <StatusBar style="light" />
+      <StatusBar hidden={!chrome} style={pal.dark ? "light" : "dark"} animated />
+      {/* Pages fill the screen; the bars float on top only while shown */}
+      <GestureDetector gesture={pageTap}>
+        <View
+          style={[styles.pager, { paddingTop: insets.top, paddingBottom: insets.bottom }]}
+          collapsable={false}
+          onLayout={event => {
+            const height = event.nativeEvent.layout.height - insets.top - insets.bottom
+            setPageHeight(current => (Math.abs(current - height) < 1 ? current : height))
+          }}
+        >
+          {reader.prefs.turn === "turn" ? (
+            <MushafPageTurner
+              ref={turnerRef}
+              currentPage={currentPage}
+              width={SCREEN_WIDTH}
+              paper={pal.page}
+              dark={pal.dark}
+              minPage={range.start}
+              maxPage={range.end}
+              onPageChange={page => goToPage(page)}
+              renderPage={renderPage}
+            />
+          ) : (
+      <FlatList keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
+        ref={flatListRef}
+        data={pages}
+        horizontal
+        pagingEnabled
+        nestedScrollEnabled
+        showsHorizontalScrollIndicator={false}
+        initialScrollIndex={pageIndex}
+        keyExtractor={item => String(item)}
+        style={styles.pager}
+        windowSize={5}
+        maxToRenderPerBatch={3}
+        initialNumToRender={2}
+        getItemLayout={(_, index) => ({
+          length: SCREEN_WIDTH,
+          offset: SCREEN_WIDTH * index,
+          index,
+        })}
+        onMomentumScrollEnd={e => {
+          const index = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH)
+          const newPage = pages[index]
+          if (!newPage || newPage === currentPage) return
+          pageFromSwipeRef.current = true
+          setCurrentPage(newPage)
+          void saveKahfWeeklyProgress({ pageNumber: newPage }).then(setProgress)
+        }}
+        renderItem={({ item }) => renderPage(item)}
+        onScrollToIndexFailed={info => {
+          flatListRef.current?.scrollToOffset({
+            offset: SCREEN_WIDTH * info.index,
+            animated: false,
+          })
+        }}
+      />
+          )}
+        </View>
+      </GestureDetector>
+
+      {chrome ? (
+        <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(160)} style={styles.chromeTop}>
       <View style={[styles.header, { paddingTop: insets.top }]}>
         <TouchableOpacity onPress={() => router.back()} style={styles.headerBtn} hitSlop={12}>
           <Ionicons name="chevron-back" size={20} color="#fff" />
@@ -504,72 +629,10 @@ export default function KahfReadingScreen() {
               total: KAHF_AYAH_COUNT,
             })}
       </Text>
-
-
-      <FlatList keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled"
-        ref={flatListRef}
-        data={pages}
-        horizontal
-        pagingEnabled
-        nestedScrollEnabled
-        showsHorizontalScrollIndicator={false}
-        initialScrollIndex={pageIndex}
-        keyExtractor={item => String(item)}
-        style={styles.pager}
-        onLayout={event => {
-          const height = event.nativeEvent.layout.height
-          setPageHeight(current => (Math.abs(current - height) < 1 ? current : height))
-        }}
-        windowSize={5}
-        maxToRenderPerBatch={3}
-        initialNumToRender={2}
-        getItemLayout={(_, index) => ({
-          length: SCREEN_WIDTH,
-          offset: SCREEN_WIDTH * index,
-          index,
-        })}
-        onMomentumScrollEnd={e => {
-          const index = Math.round(e.nativeEvent.contentOffset.x / SCREEN_WIDTH)
-          const newPage = pages[index]
-          if (!newPage || newPage === currentPage) return
-          pageFromSwipeRef.current = true
-          setCurrentPage(newPage)
-          void saveKahfWeeklyProgress({ pageNumber: newPage }).then(setProgress)
-        }}
-        renderItem={({ item }) => (
-          <KahfPage
-            key={item}
-            pageNumber={item}
-            onVersePress={key => {
-              const [s2, a2] = key.split(":").map(Number)
-              if (s2 && a2) setVerseMenu({ surah: s2, ayah: a2, name: "Al-Kahf" })
-            }}
-            fontsLoaded={fontsLoaded}
-            isLast={item === range.end}
-            completed={Boolean(progress?.completed)}
-            onMaxAyah={onMaxAyah}
-            onMarkComplete={onMarkComplete}
-            pageHeight={pageHeight}
-            fontSize={fontSize}
-            header={
-              // Premium: listen instead of reading. Sits on top of every page and scrolls away,
-              // so the page can be read full screen. Ticks the surah when the recitation ends.
-              <IsolatedSurahListenCard
-                surah={AL_KAHF_SURAH_NUMBER}
-                done={Boolean(progress?.completed)}
-                onListened={onMarkComplete}
-              />
-            }
-          />
-        )}
-        onScrollToIndexFailed={info => {
-          flatListRef.current?.scrollToOffset({
-            offset: SCREEN_WIDTH * info.index,
-            animated: false,
-          })
-        }}
-      />
-
+        </Animated.View>
+      ) : null}
+      {chrome ? (
+        <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(160)} style={styles.chromeBottom}>
       <View style={[styles.navBar, { paddingBottom: insets.bottom + 6 }]}>
         <TouchableOpacity
           onPress={() => goToPage(currentPage + 1)}
@@ -615,6 +678,8 @@ export default function KahfReadingScreen() {
           />
         </TouchableOpacity>
       </View>
+        </Animated.View>
+      ) : null}
     </GestureHandlerRootView>
     </MushafPaletteContext.Provider>
   )
@@ -655,6 +720,8 @@ const styles = StyleSheet.create({
     backgroundColor: "#FAF6EE",
   },
   pager: { flex: 1 },
+  chromeTop: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: "#FAF6EE", shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 6 },
+  chromeBottom: { position: "absolute", bottom: 0, left: 0, right: 0 },
   pageContainer: {
     flex: 1,
     width: SCREEN_WIDTH,

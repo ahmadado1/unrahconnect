@@ -2025,3 +2025,48 @@ export async function scheduleQuranGoalReminders() {
   }
   return true
 }
+
+
+// ─── Daily Islamic Quiz (Premium) ────────────────────────────────────────────
+const QUIZ_NOTIF_IDS = ["quiz-mon", "quiz-tue", "quiz-wed", "quiz-thu", "quiz-fri"]
+
+/**
+ * Premium: a reminder on quiz days. Monday–Thursday at 19:00, Friday at 10:00 for the Friday
+ * special. Cancelled when notifications are off or Premium has ended.
+ */
+export async function scheduleQuizReminders() {
+  for (const id of QUIZ_NOTIF_IDS) await Notifications.cancelScheduledNotificationAsync(id).catch(() => {})
+  const notifEnabled = await AsyncStorage.getItem("notifications_enabled")
+  if (notifEnabled === "false") return false
+  if (!(await isPremiumNow())) return false
+  await ensureQuranReminderChannel()
+  const t = (key: string) => String(i18n.t(key))
+  // expo weekday: 1 = Sunday … 7 = Saturday
+  const plan = [
+    { id: "quiz-mon", weekday: 2, hour: 19 },
+    { id: "quiz-tue", weekday: 3, hour: 19 },
+    { id: "quiz-wed", weekday: 4, hour: 19 },
+    { id: "quiz-thu", weekday: 5, hour: 19 },
+    { id: "quiz-fri", weekday: 6, hour: 10 },
+  ]
+  for (const p of plan) {
+    const friday = p.id === "quiz-fri"
+    await Notifications.scheduleNotificationAsync({
+      identifier: p.id,
+      content: {
+        title: friday ? t("dq_notifFridayTitle") : t("dq_notifTitle"),
+        body: friday ? t("dq_notifFridayBody") : t("dq_notifBody"),
+        sound: true,
+        data: { screen: "quiz" },
+        ...(Platform.OS === "android" ? { channelId: "quran-reminders" } : {}),
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.WEEKLY,
+        weekday: p.weekday,
+        hour: p.hour,
+        minute: 0,
+      },
+    }).catch(() => {})
+  }
+  return true
+}

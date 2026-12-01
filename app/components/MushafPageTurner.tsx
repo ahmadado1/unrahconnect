@@ -87,10 +87,13 @@ type Props = {
   renderPage: (page: number) => ReactNode
   /** The tap that shows the menu (runs alongside the drag). */
   tapGesture?: GestureType
+  /** Pages that can be reached (Al-Mulk / Al-Kahf readers only turn inside their surah). */
+  minPage?: number
+  maxPage?: number
 }
 
 const MushafPageTurner = forwardRef<PageTurnerHandle, Props>(function MushafPageTurner(
-  { currentPage, width, paper, dark, onPageChange, renderPage, tapGesture },
+  { currentPage, width, paper, dark, onPageChange, renderPage, tapGesture, minPage = 1, maxPage = TOTAL },
   ref,
 ) {
   const cur = useSharedValue(currentPage)
@@ -122,8 +125,8 @@ const MushafPageTurner = forwardRef<PageTurnerHandle, Props>(function MushafPage
   }
   const start = (d: number) => {
     "worklet"
-    if (d > 0 && cur.value >= TOTAL) return false
-    if (d < 0 && cur.value <= 1) return false
+    if (d > 0 && cur.value >= maxPage) return false
+    if (d < 0 && cur.value <= minPage) return false
     dir.value = d
     turning.value = d > 0 ? cur.value : cur.value - 1
     return true
@@ -224,7 +227,7 @@ const MushafPageTurner = forwardRef<PageTurnerHandle, Props>(function MushafPage
   })
 
   const gesture = tapGesture ? Gesture.Race(pan, tapGesture) : pan
-  const pages = [currentPage + 1, currentPage, currentPage - 1].filter(p => p >= 1 && p <= TOTAL)
+  const pages = [currentPage + 1, currentPage, currentPage - 1].filter(p => p >= minPage && p <= maxPage)
   const back = dark ? "rgba(255,255,255,0.05)" : "rgba(255,255,255,0.45)"
 
   return (

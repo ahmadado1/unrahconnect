@@ -56,6 +56,7 @@ import {
 import MushafReaderMenu, { MushafTapHint, type MenuAudio, type MenuGoal } from "@/app/components/MushafReaderMenu"
 import MushafPageTurner, { type PageTurnerHandle } from "@/app/components/MushafPageTurner"
 import { surahForPage, surahPageRange } from "@/lib/quranPages"
+import { lastVisibleVerse, MushafLineContext, pickReadingVerse, verseOrder, type LinePos } from "@/lib/mushafSpot"
 import { goalStats, loadGoals, onGoalsChange, sortGoals } from "@/lib/quranGoals"
 import { toArabicIndic } from "@/lib/mushafFontSize"
 import { createMushafJumpId } from "@/lib/mushafJump"
@@ -77,7 +78,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage"
 import { useKeepAwake } from "expo-keep-awake"
 import { useFocusEffect, useLocalSearchParams, useRouter, Stack } from "expo-router"
 import { StatusBar } from "expo-status-bar"
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { ActivityIndicator, Alert, AppState, Dimensions, FlatList, Platform, ScrollView, StyleSheet, Text, View } from "react-native"
 import * as Clipboard from "expo-clipboard"
@@ -281,6 +282,8 @@ function MushafTextFlow({
   onAnchorLayout?: () => void
   onVersePress?: (verseKey: string) => void
 }) {
+  const lineRegistry = useContext(MushafLineContext)
+  const headingViews = useRef(new Map<string, View | null>())
   return (
     <View style={mStyles.textFlow}>
       {blocks.map(block => {
@@ -290,9 +293,15 @@ function MushafTextFlow({
           return (
             <View
               key={block.key}
-              ref={isTarget ? headerRef : undefined}
-              collapsable={isTarget ? false : undefined}
-              onLayout={isTarget ? onAnchorLayout : undefined}
+              ref={el => {
+                headingViews.current.set(block.key, el)
+                if (isTarget && headerRef) headerRef.current = el
+              }}
+              collapsable={false}
+              onLayout={() => {
+                if (isTarget) onAnchorLayout?.()
+                lineRegistry?.report(block.key, `${surahNumber}:1`, headingViews.current.get(block.key) ?? null)
+              }}
               style={mStyles.flowSurahBlock}
             >
               {isTarget && headerHighlighted ? (
@@ -349,7 +358,10 @@ function MushafPageContent({
   pal,
   topInset = 0,
   bottomInset = 0,
+  onSpot,
 }: {
+  /** Current page only: the ayah being read, and the last ayah on screen ("surah:ayah"). */
+  onSpot?: (verseKey: string, lastSeenKey: string | null) => void
   design?: PageDesign
   pal: ReaderPalette
   topInset?: number
@@ -393,6 +405,64 @@ function MushafPageContent({
   useEffect(() => () => {
     if (openingTimer.current) clearTimeout(openingTimer.current)
   }, [])
+
+  // ── Where in this page is the reader? (see lib/mushafSpot.ts) ──
+  const linePos = useRef(new Map<string, LinePos>())
+  const scrollState = useRef({ y: 0, viewH: 0, contentH: 0, moved: false })
+  const onSpotRef = useRef(onSpot)
+  onSpotRef.current = onSpot
+  const spotTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const lastSpot = useRef("")
+  const emitSpot = useCallback((delay = 350) => {
+    if (spotTimer.current) clearTimeout(spotTimer.current)
+    spotTimer.current = setTimeout(() => {
+      if (!onSpotRef.current) return
+      const st = scrollState.current
+      // Opened at a given ayah and not scrolled yet: that ayah is the spot.
+      const opened = focus && focus.page === pageNumber && !st.moved ? `${focus.surah}:${Math.max(1, focus.ayah)}` : null
+      const lines = [...linePos.current.values()]
+      const verse = opened ?? pickReadingVerse(lines, st.y, st.viewH, st.contentH)
+      const seen = lastVisibleVerse(lines, st.y, st.viewH)
+      const sig = `${verse}|${seen}`
+      if (verse && sig !== lastSpot.current) {
+        lastSpot.current = sig
+        onSpotRef.current(verse, seen)
+      }
+    }, delay)
+  }, [focus, pageNumber])
+  useEffect(() => () => {
+    if (spotTimer.current) clearTimeout(spotTimer.current)
+  }, [])
+  // This page just became the current one: report its spot.
+  useEffect(() => {
+    if (onSpot) {
+      lastSpot.current = ""
+      emitSpot(500)
+    }
+  }, [Boolean(onSpot), emitSpot])
+  const lineRegistry = useMemo(
+    () => ({
+      report: (key: string, verseKey: string, view: View | null) => {
+        const content = contentRef.current
+        if (!view || !content) return
+        try {
+          view.measureLayout(
+            content as any,
+            (_x: number, y: number, _w: number, h: number) => {
+              linePos.current.set(key, { y, h, verse: verseKey })
+              emitSpot(600)
+            },
+            () => {},
+          )
+        } catch {}
+      },
+    }),
+    [emitSpot],
+  )
+  // A new layout (font size, page data): forget old line positions.
+  useEffect(() => {
+    linePos.current.clear()
+  }, [pageNumber, fontSize, mushafFont.id])
 
   useEffect(() => {
     let active = true
@@ -605,10 +675,26 @@ function MushafPageContent({
         nestedScrollEnabled
         directionalLockEnabled
         scrollEventThrottle={16}
-        onContentSizeChange={() => alignRef.current()}
+        onLayout={e => {
+          scrollState.current.viewH = e.nativeEvent.layout.height
+        }}
+        onContentSizeChange={(_w, h) => {
+          scrollState.current.contentH = h
+          alignRef.current()
+        }}
+        onScroll={e => {
+          const { contentOffset, layoutMeasurement, contentSize } = e.nativeEvent
+          const st = scrollState.current
+          // Ignore the small automatic scroll that lines the page up with an ayah on opening.
+          if (Math.abs(contentOffset.y - st.y) > 2 && alignedKey.current) st.moved = true
+          st.y = contentOffset.y
+          st.viewH = layoutMeasurement.height
+          st.contentH = contentSize.height
+          emitSpot(400)
+        }}
       >
         <View ref={contentRef} collapsable={false} onLayout={() => alignRef.current()}>
-          {children}
+          <MushafLineContext.Provider value={onSpot ? lineRegistry : null}>{children}</MushafLineContext.Provider>
         </View>
       </ScrollView>
     </View>
@@ -734,7 +820,10 @@ function MushafView({
   audio,
   onToggleAudio,
   onStopAudio,
+  onSpot,
 }: {
+  /** The ayah being read on the current page, and the last ayah on screen */
+  onSpot?: (page: number, surah: number, ayah: number, seen: { surah: number; ayah: number } | null) => void
   turnMode: PageTurn
   /** Recitation playing or paused (shown in the menu instead of the page slider). */
   audio: MenuAudio | null
@@ -925,6 +1014,15 @@ function MushafView({
       mushafFont={mushafFont}
       surahEndKey={item === currentPage ? surahEndKey : undefined}
       onSurahEndReady={item === currentPage ? onSurahEndReady : undefined}
+      onSpot={
+        item === currentPage && onSpot
+          ? (verseKey, seenKey) => {
+              const [s2, a2] = verseKey.split(":").map(Number)
+              const [s3, a3] = (seenKey ?? "").split(":").map(Number)
+              if (s2 && a2) onSpot(item, s2, a2, s3 && a3 ? { surah: s3, ayah: a3 } : null)
+            }
+          : undefined
+      }
       onVersePress={
         onVersePress
           ? key => {
@@ -984,7 +1082,7 @@ function MushafView({
         showsHorizontalScrollIndicator={false}
         initialScrollIndex={pageIndex}
         keyExtractor={item => item.toString()}
-        extraData={`${design}:${pal.page}:${mushafFont.id}:${fontSize}:${mushafFocus?.id ?? 0}:${mushafFocus?.page ?? 0}:${mushafFocus?.surah ?? 0}:${mushafFocus?.ayah ?? 0}`}
+        extraData={`${currentPage}:${design}:${pal.page}:${mushafFont.id}:${fontSize}:${mushafFocus?.id ?? 0}:${mushafFocus?.page ?? 0}:${mushafFocus?.surah ?? 0}:${mushafFocus?.ayah ?? 0}`}
         style={mStyles.mushafPager}
         onLayout={event => {
           const height = event.nativeEvent.layout.height
@@ -1218,6 +1316,8 @@ export default function SurahScreen() {
 
   // ─── Quran goal: count the pages read (Mushaf pages; verses know their page) ───
   const goalQueueRef = useRef<Set<number>>(new Set())
+  /** The furthest ayah seen on screen in this visit: a goal's last page only counts once its last ayah was seen. */
+  const goalSeenRef = useRef<{ surah: number; ayah: number } | null>(null)
   const goalTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const queueGoalPages = useCallback((pages: number[]) => {
     for (const p of pages) if (Number.isInteger(p) && p > 0) goalQueueRef.current.add(p)
@@ -1226,7 +1326,7 @@ export default function SurahScreen() {
       const batch = [...goalQueueRef.current]
       goalQueueRef.current.clear()
       if (!batch.length) return
-      void markPagesRead(batch).then(({ goals, finished, doneToday }) => {
+      void markPagesRead(batch, goalSeenRef.current).then(({ goals, finished, doneToday }) => {
         if (!goals.length) return
         void scheduleQuranGoalReminders()
         if (finished.length) Alert.alert(t("qgDoneTitle"), t("qgDoneBody"))
@@ -1245,6 +1345,18 @@ export default function SurahScreen() {
   const setGoalVisiblePages = useCallback((pages: number[]) => {
     goalVisibleRef.current = new Set(pages.filter(p => Number.isInteger(p) && p > 0))
   }, [])
+  // Reached a further ayah: pages already counted on screen are sent again, so a goal whose
+  // last ayah was just reached can finish (the library ignores pages already counted).
+  const noteVerseSeen = useCallback(
+    (surahNo: number, ayahNo: number) => {
+      const prev = goalSeenRef.current
+      if (prev && verseOrder(prev.surah, prev.ayah) >= verseOrder(surahNo, ayahNo)) return
+      goalSeenRef.current = { surah: surahNo, ayah: ayahNo }
+      const again = [...goalVisibleRef.current].filter(p => goalCountedRef.current.has(p))
+      if (again.length) queueGoalPages(again)
+    },
+    [queueGoalPages],
+  )
   useEffect(() => {
     const TICK = 1000
     const needed = (page: number) =>
@@ -1280,6 +1392,10 @@ export default function SurahScreen() {
   /** Surah shown in "About this surah" (the reader can be on another surah's page). */
   const [infoSurah, setInfoSurah] = useState<number | null>(null)
   const [headerSize, setHeaderSize] = useState({ w: 0, h: 0 })
+  /** Mushaf mode: the ayah being read on the page (from the scroll position) */
+  const [mushafSpot, setMushafSpot] = useState<{ page: number; surah: number; ayah: number } | null>(null)
+  const mushafSpotRef = useRef(mushafSpot)
+  mushafSpotRef.current = mushafSpot
 
   const initialLang = normalizeReadLanguage(i18n.language)
 
@@ -1390,7 +1506,9 @@ export default function SurahScreen() {
   const lastReadEntry = useCallback(
     async (mode: QuranReadMode, page: number, routeSurah: number, routeName: string, routeArabic: string) => {
       if (mode === "mushaf" && page > 0) {
-        const first = await getFirstVerseOnPage(page).catch(() => null)
+        const spot = mushafSpotRef.current
+        const first =
+          spot && spot.page === page ? { surah: spot.surah, ayah: spot.ayah } : await getFirstVerseOnPage(page).catch(() => null)
         if (first && first.surah !== routeSurah) {
           const meta = getSurahMeta(first.surah)
           return {
@@ -1422,7 +1540,7 @@ export default function SurahScreen() {
       void lastReadEntry(viewMode, currentPage, Number(surah), String(name ?? ""), String(arabicName ?? "")).then(recordQuranLastRead)
     }, 1500)
     return () => clearTimeout(timer)
-  }, [loading, surah, name, arabicName, viewMode, currentPage, visibleVerseNumber])
+  }, [loading, surah, name, arabicName, viewMode, currentPage, visibleVerseNumber, mushafSpot])
 
   useEffect(() => {
     const sub = AppState.addEventListener("change", next => {
@@ -1512,7 +1630,9 @@ export default function SurahScreen() {
     if (switchingRef.current) return
     switchingRef.current = true
     try {
-      const first = await getFirstVerseOnPage(currentPage)
+      // The ayah being read on this page (e.g. Az-Zumar half way down), else the page's first ayah.
+      const spot = mushafSpotRef.current
+      const first = spot && spot.page === currentPage ? { surah: spot.surah, ayah: spot.ayah } : await getFirstVerseOnPage(currentPage)
       await persistViewMode("verses")
 
       if (!first) {
@@ -1894,6 +2014,8 @@ const fetchWithRetry = async (url: string, retries = 3): Promise<Response> => {
       const last = viewableItems[viewableItems.length - 1]?.item
       if (first?.number) setVisibleVerseNumber(prev => (prev === first.number ? prev : first.number))
       if (last?.number) saveProgress(last.number)
+      // Quran goal: the furthest ayah seen (the goal's last ayah must be seen to finish it).
+      if (last?.number) noteVerseSeen(Number(surah), last.number)
       // Quran goal: the pages of the verses on screen start counting (see GOAL_PAGE_SECONDS).
       setGoalVisiblePages(viewableItems.map(v => Number(v.item?.page)))
       const ayahCount = Number(verses)
@@ -1931,7 +2053,13 @@ const fetchWithRetry = async (url: string, retries = 3): Promise<Response> => {
     const verse = viewMode === "verses" ? verseList.find(v => v.number === visibleVerseNumber) : undefined
     const page = viewMode === "verses" ? verse?.page : currentPage
     if (!page) return
-    const spot = viewMode === "verses" ? { page, surah: surahNumber, ayah: visibleVerseNumber } : { page, surah: surahForPage(page) }
+    const onPage = mushafSpot && mushafSpot.page === page ? mushafSpot : null
+    const spot =
+      viewMode === "verses"
+        ? { page, surah: surahNumber, ayah: visibleVerseNumber }
+        : onPage
+          ? { page, surah: onPage.surah, ayah: onPage.ayah }
+          : { page, surah: surahForPage(page) }
     if (Date.now() >= spotReadyAtRef.current) goalSpotRef.current = spot
     const wait = Math.max(1500, spotReadyAtRef.current - Date.now() + 200)
     const timer = setTimeout(() => {
@@ -1939,7 +2067,7 @@ const fetchWithRetry = async (url: string, retries = 3): Promise<Response> => {
       void recordGoalSpot(spot)
     }, wait)
     return () => clearTimeout(timer)
-  }, [loading, viewMode, currentPage, visibleVerseNumber, verseList, surahNumber])
+  }, [loading, viewMode, currentPage, visibleVerseNumber, verseList, surahNumber, mushafSpot])
   useFocusEffect(
     useCallback(() => {
       const sub = AppState.addEventListener("change", next => {
@@ -2041,6 +2169,10 @@ const fetchWithRetry = async (url: string, retries = 3): Promise<Response> => {
         design={reader.prefs.design}
         pal={reader.palette}
         turnMode={reader.prefs.turn}
+        onSpot={(page, s2, a2, seen) => {
+          setMushafSpot(prev => (prev && prev.page === page && prev.surah === s2 && prev.ayah === a2 ? prev : { page, surah: s2, ayah: a2 }))
+          if (seen) noteVerseSeen(seen.surah, seen.ayah)
+        }}
         audio={
           playback.kind === "verse" && playback.ayah
             ? {

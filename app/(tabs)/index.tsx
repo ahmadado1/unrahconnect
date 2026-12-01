@@ -773,6 +773,26 @@ export default function HomeScreen() {
           </TouchableOpacity>
         )}
 
+        {/* ── DAILY QUIZ (Premium): Monday–Friday ── */}
+        <TouchableOpacity
+          style={[styles.adhkarHomeCard, { backgroundColor: theme.card, borderColor: theme.border }]}
+          onPress={() => router.push("/quiz" as any)}
+          activeOpacity={0.85}
+        >
+          <View style={[styles.adhkarHomeIcon, { backgroundColor: "rgba(30,58,95,0.12)" }]}>
+            <Ionicons name="school" size={21} color={ICON_GOLD} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.adhkarHomeTitle, { color: theme.text }]}>
+              {t("dq_title")}{!premium.isPremium ? "  ★" : ""}
+            </Text>
+            <Text style={[styles.adhkarHomeSub, { color: theme.textSecondary }]}>
+              {new Date().getDay() === 5 ? t("dq_homeFriday") : t("dq_homeSub")}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color="#C9A84C" />
+        </TouchableOpacity>
+
         {/* ── TODAY'S DHIKR ── */}
         <TouchableOpacity
           style={[styles.dhikrCard, { backgroundColor: theme.card, borderColor: theme.border }]}
