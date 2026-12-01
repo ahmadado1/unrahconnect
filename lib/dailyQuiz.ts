@@ -1,6 +1,6 @@
 // Daily Islamic Quiz (Premium).
 // Monday to Thursday: a regular quiz; Friday: a Friday special (Jumu'ah, Al-Kahf...).
-// Saturday and Sunday: rest. Each user goes through the sets in order, so questions never
+// Saturday and Sunday: rest, unless the user missed quizzes this week; then a catch-up quiz. Each user goes through the sets in order, so questions never
 // repeat; new sets are added on the server (table quiz_sets) without an app update.
 // Results are saved on the account (quiz_results) for the progress screen.
 import { safeStorage } from "./safeStorage"
@@ -12,7 +12,7 @@ export type QuizSet = { id: number; kind: QuizKind; seq: number; title: string; 
 export type QuizResult = { set_id: number; score: number; total: number; completed_at: string }
 
 export type QuizToday =
-  | { state: "ready"; set: QuizSet }
+  | { state: "ready"; set: QuizSet; catchUp?: boolean }
   | { state: "done"; result: QuizResult; set: QuizSet | null }
   | { state: "rest"; nextDay: "monday" }
   | { state: "empty" }
@@ -61,6 +61,20 @@ async function loadSets(): Promise<any[] | null> {
   }
 }
 
+/** Monday 00:00 of this week (local time). */
+export function weekStart(now = new Date()) {
+  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const back = (d.getDay() + 6) % 7 // Monday = 0
+  d.setDate(d.getDate() - back)
+  return d
+}
+
+/** Quizzes done since Monday. */
+export function doneThisWeek(results: QuizResult[], now = new Date()) {
+  const start = weekStart(now).getTime()
+  return results.filter(r => new Date(r.completed_at).getTime() >= start).length
+}
+
 export async function loadMyResults(): Promise<QuizResult[]> {
   const { data: { user } } = await getUserFast()
   if (!user) return []
@@ -81,10 +95,13 @@ export async function loadToday(lang: string, now = new Date()): Promise<{ today
   const kind = quizKindFor(now)
   const doneToday = results.find(r => localDay(new Date(r.completed_at)) === localDay(now))
   if (doneToday) return { today: { state: "done", result: doneToday, set: sets.get(doneToday.set_id) ?? null }, results, sets }
-  if (!kind) return { today: { state: "rest", nextDay: "monday" }, results, sets }
+  // Weekend: a catch-up quiz if fewer than 5 quizzes were done this week.
+  const catchUp = !kind && doneThisWeek(results, now) < 5
+  if (!kind && !catchUp) return { today: { state: "rest", nextDay: "monday" }, results, sets }
+  const wanted: QuizKind = kind ?? "regular"
   const done = new Set(results.map(r => r.set_id))
-  const next = [...sets.values()].filter(s => s.kind === kind && !done.has(s.id)).sort((a, b) => a.seq - b.seq)[0]
-  return { today: next ? { state: "ready", set: next } : { state: "empty" }, results, sets }
+  const next = [...sets.values()].filter(s => s.kind === wanted && !done.has(s.id)).sort((a, b) => a.seq - b.seq)[0]
+  return { today: next ? { state: "ready", set: next, catchUp } : { state: "empty" }, results, sets }
 }
 
 export async function saveResult(set: QuizSet, answers: number[]) {

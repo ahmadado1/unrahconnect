@@ -3,7 +3,7 @@
 // and the progress screen (streak, quizzes done, accuracy, past quizzes).
 import TouchableOpacity from "@/app/components/AppPressable"
 import { useTheme } from "@/context/themeContext"
-import { loadToday, quizKindFor, quizStats, saveResult, type QuizResult, type QuizSet, type QuizToday } from "@/lib/dailyQuiz"
+import { doneThisWeek, loadToday, quizKindFor, quizStats, saveResult, type QuizResult, type QuizSet, type QuizToday } from "@/lib/dailyQuiz"
 import { usePremium } from "@/lib/premium"
 import { showPremiumPrompt } from "@/lib/premiumPrompt"
 import { Ionicons } from "@expo/vector-icons"
@@ -47,6 +47,8 @@ export default function QuizScreen() {
       setToday(data.today)
       setResults(data.results)
       setSets(data.sets)
+      // Saturday nudge only for users with no quiz yet this week.
+      void import("@/lib/notifications").then(m => m.scheduleQuizReminders(doneThisWeek(data.results))).catch(() => {})
     } finally {
       setLoading(false)
     }
@@ -55,7 +57,6 @@ export default function QuizScreen() {
   useEffect(() => {
     if (isPremium) void load()
     else setLoading(false)
-    void import("@/lib/notifications").then(m => m.scheduleQuizReminders()).catch(() => {})
   }, [isPremium, load])
 
   const stats = quizStats(results)
@@ -77,6 +78,7 @@ export default function QuizScreen() {
       setPhase({ kind: "finished", score, answers })
       const fresh = { set_id: set.id, score, total: set.questions.length, completed_at: new Date().toISOString() }
       setResults(prev => [fresh, ...prev.filter(r => r.set_id !== set.id)])
+      void import("@/lib/notifications").then(m => m.scheduleQuizReminders(1)).catch(() => {})
     } catch {
       setSaveError(t("dq_saveError"))
     } finally {
@@ -94,7 +96,10 @@ export default function QuizScreen() {
     const tomorrow = new Date()
     tomorrow.setDate(tomorrow.getDate() + 1)
     const kind = quizKindFor(tomorrow)
-    return kind === "friday" ? t("dq_nextFriday") : kind === "regular" ? t("dq_nextTomorrow") : t("dq_nextMonday")
+    if (kind === "friday") return t("dq_nextFriday")
+    if (kind === "regular") return t("dq_nextTomorrow")
+    // Weekend: tomorrow is only a quiz day if this week still has missed quizzes.
+    return doneThisWeek(results) < 5 ? t("dq_nextTomorrow") : t("dq_nextMonday")
   }
 
   // ─── pieces ─────────────────────────────────────────────────────────────
@@ -264,6 +269,12 @@ export default function QuizScreen() {
     body = (
       <>
         <View style={[styles.hero, { backgroundColor: theme.card, borderColor: GOLD }]}>
+          {today?.state === "ready" && today.catchUp ? (
+            <View style={styles.fridayBadge}>
+              <Ionicons name="refresh" size={13} color={NAVY} />
+              <Text style={styles.fridayText}>{t("dq_catchUpBadge")}</Text>
+            </View>
+          ) : null}
           {set.kind === "friday" ? (
             <View style={styles.fridayBadge}>
               <Ionicons name="moon" size={13} color={NAVY} />

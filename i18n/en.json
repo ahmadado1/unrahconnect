@@ -2902,5 +2902,8 @@
   "dq_notifFridayBody": "Jumu'ah and Al-Kahf questions are waiting for you.",
   "dq_homeSub": "10 questions today: Quran, prayer, Umrah",
   "dq_homeFriday": "Friday special: Jumu'ah and Al-Kahf",
-  "pw_f12": "Daily Islamic quiz with explanations and progress"
+  "pw_f12": "Daily Islamic quiz with explanations and progress",
+  "dq_catchUpBadge": "This week's catch-up",
+  "dq_notifCatchTitle": "📚 You haven't done this week's quiz",
+  "dq_notifCatchBody": "Catch up this weekend: 10 questions, about 3 minutes."
 }

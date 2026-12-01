@@ -2028,45 +2028,58 @@ export async function scheduleQuranGoalReminders() {
 
 
 // ─── Daily Islamic Quiz (Premium) ────────────────────────────────────────────
+// Not every day: 3 reminders a week (Monday and Wednesday evening, Friday morning for the
+// Friday special). Plus one Saturday reminder for users who haven't done any quiz this week.
 const QUIZ_NOTIF_IDS = ["quiz-mon", "quiz-tue", "quiz-wed", "quiz-thu", "quiz-fri"]
+const QUIZ_CATCHUP_ID = "quiz-catchup"
 
 /**
- * Premium: a reminder on quiz days. Monday–Thursday at 19:00, Friday at 10:00 for the Friday
- * special. Cancelled when notifications are off or Premium has ended.
+ * @param quizzesThisWeek  quizzes the user did since Monday (known when the quiz screen loads).
+ *   0 → a reminder on Saturday at 11:00 to catch up; more than 0 → that reminder is cancelled.
+ *   Left out (app start): the Saturday reminder is left as it is.
  */
-export async function scheduleQuizReminders() {
+export async function scheduleQuizReminders(quizzesThisWeek?: number) {
+  // (Old daily ids are cancelled too, so phones that had 5 reminders a week drop to 3.)
   for (const id of QUIZ_NOTIF_IDS) await Notifications.cancelScheduledNotificationAsync(id).catch(() => {})
+  if (quizzesThisWeek !== undefined) await Notifications.cancelScheduledNotificationAsync(QUIZ_CATCHUP_ID).catch(() => {})
   const notifEnabled = await AsyncStorage.getItem("notifications_enabled")
-  if (notifEnabled === "false") return false
-  if (!(await isPremiumNow())) return false
+  if (notifEnabled === "false" || !(await isPremiumNow())) {
+    await Notifications.cancelScheduledNotificationAsync(QUIZ_CATCHUP_ID).catch(() => {})
+    return false
+  }
   await ensureQuranReminderChannel()
   const t = (key: string) => String(i18n.t(key))
+  const android = Platform.OS === "android" ? { channelId: "quran-reminders" } : {}
   // expo weekday: 1 = Sunday … 7 = Saturday
   const plan = [
-    { id: "quiz-mon", weekday: 2, hour: 19 },
-    { id: "quiz-tue", weekday: 3, hour: 19 },
-    { id: "quiz-wed", weekday: 4, hour: 19 },
-    { id: "quiz-thu", weekday: 5, hour: 19 },
-    { id: "quiz-fri", weekday: 6, hour: 10 },
+    { id: "quiz-mon", weekday: 2, hour: 19, friday: false },
+    { id: "quiz-wed", weekday: 4, hour: 19, friday: false },
+    { id: "quiz-fri", weekday: 6, hour: 10, friday: true },
   ]
   for (const p of plan) {
-    const friday = p.id === "quiz-fri"
     await Notifications.scheduleNotificationAsync({
       identifier: p.id,
       content: {
-        title: friday ? t("dq_notifFridayTitle") : t("dq_notifTitle"),
-        body: friday ? t("dq_notifFridayBody") : t("dq_notifBody"),
+        title: p.friday ? t("dq_notifFridayTitle") : t("dq_notifTitle"),
+        body: p.friday ? t("dq_notifFridayBody") : t("dq_notifBody"),
         sound: true,
         data: { screen: "quiz" },
-        ...(Platform.OS === "android" ? { channelId: "quran-reminders" } : {}),
+        ...android,
       },
-      trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.WEEKLY,
-        weekday: p.weekday,
-        hour: p.hour,
-        minute: 0,
-      },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: p.weekday, hour: p.hour, minute: 0 },
     }).catch(() => {})
+  }
+  // No quiz yet this week: one nudge this Saturday morning.
+  if (quizzesThisWeek === 0) {
+    const now = new Date()
+    const saturday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ((6 - now.getDay() + 7) % 7), 11, 0, 0, 0)
+    if (saturday.getTime() > now.getTime() + 60 * 1000) {
+      await Notifications.scheduleNotificationAsync({
+        identifier: QUIZ_CATCHUP_ID,
+        content: { title: t("dq_notifCatchTitle"), body: t("dq_notifCatchBody"), sound: true, data: { screen: "quiz" }, ...android },
+        trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: saturday },
+      }).catch(() => {})
+    }
   }
   return true
 }

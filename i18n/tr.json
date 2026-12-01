@@ -2900,5 +2900,8 @@
   "dq_notifFridayBody": "Cuma ve Kehf suresi soruları seni bekliyor.",
   "dq_homeSub": "Bugün 10 soru: Kur'an, namaz, Umre",
   "dq_homeFriday": "Cuma özel: Cuma ve Kehf suresi",
-  "pw_f12": "Açıklamalı ve ilerleme takipli günlük İslami yarışma"
+  "pw_f12": "Açıklamalı ve ilerleme takipli günlük İslami yarışma",
+  "dq_catchUpBadge": "Haftanın telafisi",
+  "dq_notifCatchTitle": "📚 Bu haftanın yarışmasını henüz yapmadın",
+  "dq_notifCatchBody": "Hafta sonu telafi et: 10 soru, yaklaşık 3 dakika."
 }

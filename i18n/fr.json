@@ -2902,5 +2902,8 @@
   "dq_notifFridayBody": "Des questions sur le Jumu'ah et Al-Kahf vous attendent.",
   "dq_homeSub": "10 questions aujourd'hui : Coran, prière, Omra",
   "dq_homeFriday": "Spécial vendredi : Jumu'ah et Al-Kahf",
-  "pw_f12": "Quiz islamique quotidien avec explications et progression"
+  "pw_f12": "Quiz islamique quotidien avec explications et progression",
+  "dq_catchUpBadge": "Rattrapage de la semaine",
+  "dq_notifCatchTitle": "📚 Vous n'avez pas encore fait le quiz de la semaine",
+  "dq_notifCatchBody": "Rattrapez-le ce week-end : 10 questions, environ 3 minutes."
 }
