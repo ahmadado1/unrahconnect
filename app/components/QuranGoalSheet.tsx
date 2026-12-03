@@ -9,6 +9,8 @@ import { scheduleQuranGoalReminders } from "@/lib/notifications"
 import { usePremium } from "@/lib/premium"
 import { showPremiumPrompt } from "@/lib/premiumPrompt"
 import PremiumPromptHost from "@/app/components/PremiumPromptHost"
+import GoalDoneHost from "@/app/components/GoalDoneHost"
+import { showGoalDone } from "@/lib/goalCelebration"
 import {
   endGoal,
   goalLabel,
@@ -154,7 +156,8 @@ export default function QuranGoalSheet({ visible, onClose, surah, page, ayah, on
     const { finished, doneToday } = await markGoalReadUpTo(goal.id, upTo)
     void scheduleQuranGoalReminders()
     setGoals(await loadGoals())
-    if (finished.length || doneToday.length) Alert.alert(t("qgDoneTitle"), finished.length ? t("qgDoneBody") : t("qgD_doneBody", { goal: goalLabel(goal, t) }))
+    if (finished.length) showGoalDone({ kind: "finished", goal: finished[0] })
+    else if (doneToday.length) showGoalDone({ kind: "today", goal: doneToday[0] })
   }
 
   const continueGoal = async (goal: QuranGoal) => {
@@ -362,6 +365,7 @@ export default function QuranGoalSheet({ visible, onClose, surah, page, ayah, on
       </View>
       {/* Premium card shows on top of this pop-up */}
       <PremiumPromptHost overlay />
+      <GoalDoneHost overlay />
     </Modal>
   )
 }

@@ -7,8 +7,8 @@ import { createContext } from "react"
 import type { View } from "react-native"
 
 export type LineRegistry = {
-  /** A line (or a surah heading) was laid out: where is it, and which ayah does it start with. */
-  report: (key: string, verseKey: string, view: View | null) => void
+  /** A line (or a surah heading) was laid out: where is it, which ayah it starts with and which ayah it ends with. */
+  report: (key: string, verseKey: string, view: View | null, lastVerseKey?: string) => void
 }
 
 export const MushafLineContext = createContext<LineRegistry | null>(null)
@@ -18,7 +18,13 @@ export function verseKeyOfPieceKey(pieceKey: string) {
   return pieceKey.split("-")[0]
 }
 
-export type LinePos = { y: number; h: number; verse: string }
+/** verse = ayah the line starts with (reading position); last = ayah the line ends with (how far seen). */
+export type LinePos = { y: number; h: number; verse: string; last?: string }
+
+function order(key: string | undefined) {
+  const [s, a] = String(key ?? "").split(":").map(Number)
+  return s && a ? s * 1000 + a : 0
+}
 
 /**
  * The ayah being read: an imaginary reading line moves from near the top of the screen (page
@@ -38,16 +44,21 @@ export function pickReadingVerse(lines: LinePos[], scrollY: number, viewH: numbe
   return pick.verse
 }
 
-/** The last ayah whose line is (at least partly) on screen: how far the reader has seen. */
+/**
+ * The furthest ayah on screen: how far the reader has seen. Uses the ayah each line ENDS with,
+ * so a surah's last ayah that starts in the middle of the last line still counts as seen.
+ */
 export function lastVisibleVerse(lines: LinePos[], scrollY: number, viewH: number): string | null {
   if (!lines.length) return null
   const bottom = scrollY + (viewH > 0 ? viewH : Number.MAX_SAFE_INTEGER) - 8
-  let pick: LinePos | null = null
-  for (const line of [...lines].sort((a, b) => a.y - b.y)) {
-    if (line.y <= bottom) pick = line
-    else break
+  let best: string | null = null
+  for (const line of lines) {
+    // A line counts when most of it is on screen.
+    if (line.y + line.h * 0.5 > bottom) continue
+    const key = line.last ?? line.verse
+    if (!best || order(key) > order(best)) best = key
   }
-  return pick?.verse ?? null
+  return best
 }
 
 /** Order of an ayah in the Quran, for "has the reader reached ayah X?" */

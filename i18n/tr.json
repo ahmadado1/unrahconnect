@@ -2937,5 +2937,18 @@
   "dq_reportTitle": "Bu soruyu bildir?",
   "dq_reportBody": "Cevap veya açıklama yanlış görünüyorsa bize bildirin. Kontrol edeceğiz; 3 bildirimden sonra soru gizlenir.",
   "dq_reportYes": "Bildir",
-  "dq_reportThanks": "Teşekkürler, bu soruyu kontrol edeceğiz."
+  "dq_reportThanks": "Teşekkürler, bu soruyu kontrol edeceğiz.",
+  "qgCel_kicker": "Hedef tamamlandı",
+  "qgCel_todayKicker": "Bugünün okuması tamam",
+  "qgCel_body": "{{goal}} hedefini {{count}} günde bitirdiniz. Okunan her harf bir sevaptır, inşallah.",
+  "qgCel_todayBody": "Bugün {{goal}} okudunuz: art arda {{count}} gün, maşallah!",
+  "qgCel_pages": "sayfa",
+  "qgCel_days": "gün",
+  "qgCel_dua": "Allah kabul etsin ve Kur'an'ı kalbinizin baharı kılsın.",
+  "qgCel_next": "Yeni hedef",
+  "qgCel_done": "Elhamdülillah",
+  "qgCel_body_one": "{{goal}} hedefini {{count}} günde bitirdiniz. Okunan her harf bir sevaptır, inşallah.",
+  "qgCel_body_other": "{{goal}} hedefini {{count}} günde bitirdiniz. Okunan her harf bir sevaptır, inşallah.",
+  "qgCel_todayBody_one": "Bugün {{goal}} okudunuz: art arda {{count}} gün, maşallah!",
+  "qgCel_todayBody_other": "Bugün {{goal}} okudunuz: art arda {{count}} gün, maşallah!"
 }

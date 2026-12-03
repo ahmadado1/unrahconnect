@@ -2939,5 +2939,20 @@
   "dq_reportTitle": "Signaler cette question ?",
   "dq_reportBody": "Si la réponse ou l'explication semble fausse, dites-le-nous. Nous la vérifierons ; une question est masquée après 3 signalements.",
   "dq_reportYes": "Signaler",
-  "dq_reportThanks": "Merci, nous allons vérifier cette question."
+  "dq_reportThanks": "Merci, nous allons vérifier cette question.",
+  "qgCel_kicker": "Objectif atteint",
+  "qgCel_todayKicker": "Lecture du jour terminée",
+  "qgCel_body_one": "Vous avez terminé {{goal}} en 1 jour. Chaque lettre lue est une récompense, in shaa Allah.",
+  "qgCel_body_other": "Vous avez terminé {{goal}} en {{count}} jours. Chaque lettre lue est une récompense, in shaa Allah.",
+  "qgCel_todayBody_one": "Vous avez lu {{goal}} aujourd'hui. Continuez demain, in shaa Allah.",
+  "qgCel_todayBody_other": "Vous avez lu {{goal}} aujourd'hui : {{count}} jours d'affilée, MashaAllah !",
+  "qgCel_pages": "pages",
+  "qgCel_days": "jours",
+  "qgCel_dua": "Qu'Allah l'accepte de vous et fasse du Coran le printemps de votre cœur.",
+  "qgCel_next": "Nouvel objectif",
+  "qgCel_done": "Alhamdulillah",
+  "qgCel_body": "Vous avez terminé {{goal}} en {{count}} jours. Chaque lettre lue est une récompense, in shaa Allah.",
+  "qgCel_body_many": "Vous avez terminé {{goal}} en {{count}} jours. Chaque lettre lue est une récompense, in shaa Allah.",
+  "qgCel_todayBody": "Vous avez lu {{goal}} aujourd'hui : {{count}} jours d'affilée, MashaAllah !",
+  "qgCel_todayBody_many": "Vous avez lu {{goal}} aujourd'hui : {{count}} jours d'affilée, MashaAllah !"
 }

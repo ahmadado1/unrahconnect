@@ -11,16 +11,22 @@ import { cardShadow, GOLD } from "@/lib/ui"
 import { Ionicons } from "@expo/vector-icons"
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import { useFocusEffect, useRouter } from "expo-router"
-import { useCallback, useMemo, useState, type ReactNode } from "react"
+import { LinearGradient } from "expo-linear-gradient"
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native"
+import { Platform, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native"
 import Animated, {
   scrollTo,
   useAnimatedRef,
   useAnimatedScrollHandler,
+  useAnimatedStyle,
   useFrameCallback,
   useReducedMotion,
   useSharedValue,
+  withRepeat,
+  withTiming,
+  Easing,
+  cancelAnimation,
 } from "react-native-reanimated"
 
 const GOLD_TEXT_LIGHT = "#A8842B" // gold that stays readable on white
@@ -49,6 +55,7 @@ export function HomeCard({
   style,
   accessibilityLabel,
   bleed,
+  glow,
 }: {
   label: string
   emoji?: string
@@ -59,6 +66,8 @@ export function HomeCard({
   accessibilityLabel?: string
   /** Content runs edge to edge (only the label keeps the side padding). */
   bleed?: boolean
+  /** Soft gold glow: "breathe" pulses gently, "still" stays lit. */
+  glow?: "breathe" | "still"
 }) {
   const p = usePalette()
   const inner = (
@@ -73,12 +82,51 @@ export function HomeCard({
       {children}
     </>
   )
-  const cardStyle = [s.card, { backgroundColor: p.theme.card, borderColor: p.theme.border }, !p.isDark && cardShadow, bleed && { paddingHorizontal: 0 }, style]
-  if (!onPress) return <View style={cardStyle}>{inner}</View>
+  const cardStyle = [
+    s.card,
+    { backgroundColor: p.theme.card, borderColor: p.theme.border },
+    !p.isDark && cardShadow,
+    bleed && { paddingHorizontal: 0 },
+    glow && [s.glowCard, { borderColor: p.isDark ? "rgba(201,168,76,0.55)" : "rgba(201,168,76,0.6)" }],
+    style,
+  ]
+  const body = (
+    <>
+      {glow ? <GlowLayer mode={glow} dark={p.isDark} /> : null}
+      {inner}
+    </>
+  )
+  if (!onPress) return <View style={cardStyle}>{body}</View>
   return (
     <TouchableOpacity style={cardStyle} onPress={onPress} activeOpacity={0.88} accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label}>
-      {inner}
+      {body}
     </TouchableOpacity>
+  )
+}
+
+/** A light gold wash from the top corner plus a gold rim that slowly brightens and fades (about 3 s). */
+function GlowLayer({ mode, dark }: { mode: "breathe" | "still"; dark: boolean }) {
+  const reduceMotion = useReducedMotion()
+  const pulse = useSharedValue(mode === "still" || reduceMotion ? 1 : 0)
+  useEffect(() => {
+    if (mode === "still" || reduceMotion) {
+      pulse.set(1)
+      return
+    }
+    pulse.set(withRepeat(withTiming(1, { duration: 1600, easing: Easing.inOut(Easing.quad) }), -1, true))
+    return () => cancelAnimation(pulse)
+  }, [mode, reduceMotion, pulse])
+  const rim = useAnimatedStyle(() => ({ opacity: 0.35 + 0.5 * pulse.get() }))
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <LinearGradient
+        colors={dark ? ["rgba(201,168,76,0.16)", "rgba(201,168,76,0)"] : ["rgba(201,168,76,0.13)", "rgba(201,168,76,0)"]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 0.9, y: 0.9 }}
+        style={[StyleSheet.absoluteFill, { borderRadius: 19 }]}
+      />
+      <Animated.View style={[s.glowRim, rim]} />
+    </View>
   )
 }
 
@@ -427,6 +475,7 @@ export function HomeQuizCard({ isPremium }: { isPremium: boolean }) {
       label={t("dq_title")}
       emoji="📝"
       onPress={open}
+      glow={doneToday || (!topic && !catchUp) ? "still" : "breathe"}
       right={isPremium ? (stats.streak > 0 ? <Chip text={`🔥 ${t("hm_quizStreak", { count: stats.streak })}`} /> : null) : <Chip text="★ Premium" />}
     >
       <Text style={[s.title, { color: p.theme.text }]}>{title}</Text>
@@ -465,6 +514,17 @@ export function HomeQuizCard({ isPremium }: { isPremium: boolean }) {
 
 const s = StyleSheet.create({
   card: { marginHorizontal: 16, marginTop: 12, borderRadius: 20, borderWidth: 1, padding: 16, overflow: "hidden" },
+  // Glow cards keep their shadow (no clipping): a soft gold halo around the card.
+  glowCard: {
+    overflow: "visible",
+    borderWidth: 1.2,
+    ...Platform.select({
+      ios: { shadowColor: GOLD, shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 3 } },
+      android: { elevation: 6, shadowColor: GOLD },
+      default: {},
+    }),
+  },
+  glowRim: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, borderRadius: 20, borderWidth: 1.5, borderColor: GOLD, margin: -1.2 },
   head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8, gap: 8, minHeight: 22 },
   label: { flex: 1, fontSize: 11.5, fontWeight: "800", letterSpacing: 1.1 },
   chip: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },

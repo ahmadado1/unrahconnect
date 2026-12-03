@@ -224,9 +224,16 @@ export default function MushafFittedLine({
                     markLineLaidOut(index)
                     if (isAnchorStart) onAnchorLayout?.()
                     const first = line.find(piece => piece.type === "word") ?? line[0]
+                    // Last piece of the line (often an ayah-end marker): the ayah this line ends with.
+                    const lastPiece = line[line.length - 1]
                     if (lineRegistry && first) {
                       const lineKey = `${block.key}:${index}`
-                      lineRegistry.report(lineKey, verseKeyOfPieceKey(first.key), lineViews.current.get(lineKey) ?? null)
+                      lineRegistry.report(
+                        lineKey,
+                        verseKeyOfPieceKey(first.key),
+                        lineViews.current.get(lineKey) ?? null,
+                        lastPiece ? verseKeyOfPieceKey(lastPiece.key) : undefined,
+                      )
                     }
                   }}
                   style={[

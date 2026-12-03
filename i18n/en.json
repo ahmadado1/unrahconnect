@@ -2939,5 +2939,18 @@
   "dq_reportTitle": "Report this question?",
   "dq_reportBody": "If the answer or explanation looks wrong, tell us. We'll check it, and a question is hidden after 3 reports.",
   "dq_reportYes": "Report",
-  "dq_reportThanks": "Thanks, we'll check this question."
+  "dq_reportThanks": "Thanks, we'll check this question.",
+  "qgCel_kicker": "Goal complete",
+  "qgCel_todayKicker": "Today's reading done",
+  "qgCel_body_one": "You finished {{goal}} in 1 day. Every letter you read is a reward, in shaa Allah.",
+  "qgCel_body_other": "You finished {{goal}} in {{count}} days. Every letter you read is a reward, in shaa Allah.",
+  "qgCel_todayBody_one": "You read {{goal}} today. Keep going tomorrow, in shaa Allah.",
+  "qgCel_todayBody_other": "You read {{goal}} today: {{count}} days in a row, MashaAllah!",
+  "qgCel_pages": "pages",
+  "qgCel_days": "days",
+  "qgCel_dua": "May Allah accept it from you and make the Quran the spring of your heart.",
+  "qgCel_next": "Set a new goal",
+  "qgCel_done": "Alhamdulillah",
+  "qgCel_body": "You finished {{goal}} in {{count}} days. Every letter you read is a reward, in shaa Allah.",
+  "qgCel_todayBody": "You read {{goal}} today: {{count}} days in a row, MashaAllah!"
 }

@@ -37,6 +37,7 @@ import StoreReviewPrompt from "@/components/StoreReviewPrompt";
 import PrayerAlertProvider from "./components/PrayerAlertProvider";
 import QuranBackgroundDownload from "./components/QuranBackgroundDownload";
 import PremiumPromptHost from "./components/PremiumPromptHost";
+import GoalDoneHost from "./components/GoalDoneHost";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 
 // If a screen crashes, show a friendly "Try again" screen instead of closing the app.
@@ -441,6 +442,8 @@ const checkAuth = async () => {
             <StoreReviewPrompt />
             {/* Premium card for free users who tap a Premium feature */}
             <PremiumPromptHost />
+            {/* "Goal complete" card for Quran goals */}
+            <GoalDoneHost />
 
             {status === "loading" && (
               <View

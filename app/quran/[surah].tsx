@@ -4,7 +4,8 @@ import SurahAudioDownload from "@/app/components/SurahAudioDownload"
 import SurahInfoSheet from "@/app/components/SurahInfoSheet"
 import MushafVerseMenu from "@/app/components/MushafVerseMenu"
 import QuranGoalSheet from "@/app/components/QuranGoalSheet"
-import { goalLabel, markPagesRead, recordGoalSpot } from "@/lib/quranGoals"
+import { markPagesRead, recordGoalSpot } from "@/lib/quranGoals"
+import { showGoalDone } from "@/lib/goalCelebration"
 import TafsirSheet from "@/app/components/TafsirSheet"
 import MushafFittedLine, { MUSHAF_FONT_BOLD, MUSHAF_INK } from "@/app/components/MushafFittedLine"
 import QuranJumpPicker, { type QuranJumpTarget } from "@/app/components/QuranJumpPicker"
@@ -442,14 +443,14 @@ function MushafPageContent({
   }, [Boolean(onSpot), emitSpot])
   const lineRegistry = useMemo(
     () => ({
-      report: (key: string, verseKey: string, view: View | null) => {
+      report: (key: string, verseKey: string, view: View | null, lastVerseKey?: string) => {
         const content = contentRef.current
         if (!view || !content) return
         try {
           view.measureLayout(
             content as any,
             (_x: number, y: number, _w: number, h: number) => {
-              linePos.current.set(key, { y, h, verse: verseKey })
+              linePos.current.set(key, { y, h, verse: verseKey, last: lastVerseKey })
               emitSpot(600)
             },
             () => {},
@@ -690,11 +691,13 @@ function MushafPageContent({
           st.y = contentOffset.y
           st.viewH = layoutMeasurement.height
           st.contentH = contentSize.height
-          emitSpot(400)
+          emitSpot(150)
         }}
       >
         <View ref={contentRef} collapsable={false} onLayout={() => alignRef.current()}>
-          <MushafLineContext.Provider value={onSpot ? lineRegistry : null}>{children}</MushafLineContext.Provider>
+          {/* Every page measures its lines (also the ones rendered next to the current page), so the
+              spot is ready the moment the page is turned to. Only the current page reports it. */}
+          <MushafLineContext.Provider value={lineRegistry}>{children}</MushafLineContext.Provider>
         </View>
       </ScrollView>
     </View>
@@ -1329,8 +1332,8 @@ export default function SurahScreen() {
       void markPagesRead(batch, goalSeenRef.current).then(({ goals, finished, doneToday }) => {
         if (!goals.length) return
         void scheduleQuranGoalReminders()
-        if (finished.length) Alert.alert(t("qgDoneTitle"), t("qgDoneBody"))
-        else if (doneToday.length) Alert.alert(t("qgDoneTitle"), t("qgD_doneBody", { goal: goalLabel(doneToday[0], t) }))
+        if (finished.length) showGoalDone({ kind: "finished", goal: finished[0], onNewGoal: () => setGoalOpen(true) })
+        else if (doneToday.length) showGoalDone({ kind: "today", goal: doneToday[0] })
       })
     }, 1500)
   }, [t])
@@ -2205,7 +2208,11 @@ const fetchWithRetry = async (url: string, retries = 3): Promise<Response> => {
             title: getSurahMeta(first.surah)?.arabicName ?? "",
           })
         }}
-        onVersePress={(s2, a2, n2) => setVerseMenu({ surah: s2, ayah: a2, name: n2 || (s2 === surahNumber ? String(name || "") : "") })}
+        onVersePress={(s2, a2, n2) => {
+          // The ayah the reader tapped is where they are: use it for verse mode, Last Read and goals.
+          setMushafSpot({ page: currentPage, surah: s2, ayah: a2 })
+          setVerseMenu({ surah: s2, ayah: a2, name: n2 || (s2 === surahNumber ? String(name || "") : "") })
+        }}
       />
     ) : (
       <>
