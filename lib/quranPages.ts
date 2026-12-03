@@ -12,11 +12,29 @@ export const SURAH_START_PAGES = [
 export const MUSHAF_PAGES = 604
 
 /** Pages of one surah: from its first page to the page before the next surah starts. */
+/**
+ * Page of each surah's LAST ayah (index 0 unused). A surah often ends in the middle of the page
+ * where the next surah starts, so this is not always "next surah's first page − 1"
+ * (An-Nur ends on page 359, the page where Al-Furqan starts).
+ */
+export const SURAH_END_PAGES = [
+  0, 1, 49, 76, 106, 127, 150, 176, 186, 207, 221, 235, 248, 255, 261, 267, 281, 293, 304, 312,
+  321, 331, 341, 349, 359, 366, 376, 385, 396, 404, 410, 414, 417, 427, 434, 440, 445, 452, 458, 467,
+  476, 482, 489, 495, 498, 502, 506, 510, 515, 517, 520, 523, 525, 528, 531, 534, 537, 541, 545, 548,
+  551, 552, 554, 555, 557, 559, 561, 564, 566, 568, 570, 571, 573, 575, 577, 578, 580, 581, 583, 584,
+  585, 586, 587, 589, 589, 590, 591, 592, 592, 594, 594, 595, 596, 596, 596, 597, 597, 598, 599, 599,
+  600, 600, 600, 601, 601, 601, 602, 602, 602, 603, 603, 603, 604, 604, 604,
+] as const
+
 export function surahPageRange(surah: number): { start: number; end: number } {
   const s = Math.min(Math.max(1, Math.round(surah)), 114)
   const start = SURAH_START_PAGES[s]
-  const next = s < 114 ? SURAH_START_PAGES[s + 1] : MUSHAF_PAGES + 1
-  return { start, end: Math.max(start, next - 1) }
+  return { start, end: Math.max(start, SURAH_END_PAGES[s]) }
+}
+
+/** True if some surah ends on this page (its last ayah is on it). */
+export function isSurahEndPage(page: number) {
+  return (SURAH_END_PAGES as readonly number[]).includes(Math.round(page))
 }
 
 /** The surah that a page belongs to (the last surah that starts on or before it). */

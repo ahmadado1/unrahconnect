@@ -14,7 +14,7 @@
 //
 // The goals are saved on the phone and, when logged in, on the account (table quran_goals,
 // column goal), so they survive a new phone.
-import { JUZ_START_PAGES } from "./mushafJuz"
+import { JUZ_END_PAGES, JUZ_START_PAGES } from "./mushafJuz"
 import { MUSHAF_PAGES, surahPageRange } from "./quranPages"
 import { ayahCountForSurah, getSurahMeta } from "./quranSurahMeta"
 import { safeStorage } from "./safeStorage"
@@ -116,6 +116,18 @@ async function save(goals: QuranGoal[]) {
   } catch {}
 }
 
+/**
+ * Older app versions ended a surah / juz goal one page too early when the surah ends on the page
+ * where the next one starts (An-Nur ended at 358 instead of 359). Such a goal could never finish:
+ * its last ayah wasn't on its last page. Running goals get the right last page.
+ */
+function fixGoalRange(goal: QuranGoal): QuranGoal {
+  if (goal.completedAt || goal.kind === "khatm") return goal
+  const r = goal.kind === "surah" ? surahPageRange(goal.target ?? 1) : juzPageRange(goal.target ?? 1)
+  if (r.start === goal.startPage && r.end === goal.endPage) return goal
+  return { ...goal, startPage: r.start, endPage: r.end }
+}
+
 /** All goals: running ones first (most urgent first), finished ones last. */
 export async function loadGoals(): Promise<QuranGoal[]> {
   const uid = await userId()
@@ -140,7 +152,7 @@ export async function loadGoals(): Promise<QuranGoal[]> {
       goals = goalsFromAccount(data?.goal)
     } catch {}
   }
-  goals = sortGoals(goals ?? [])
+  goals = sortGoals((goals ?? []).map(fixGoalRange))
   memory = { key, goals }
   await safeStorage.setItem(key, JSON.stringify(goals)).catch(() => {})
   return goals
@@ -180,7 +192,7 @@ export function onGoalChange(fn: (goal: QuranGoal | null) => void) {
 export function juzPageRange(juz: number) {
   const j = Math.min(Math.max(1, Math.round(juz)), 30)
   const start = JUZ_START_PAGES[j - 1]
-  const end = j < 30 ? JUZ_START_PAGES[j] - 1 : MUSHAF_PAGES
+  const end = JUZ_END_PAGES[j - 1] ?? MUSHAF_PAGES
   return { start, end }
 }
 

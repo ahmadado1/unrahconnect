@@ -7,6 +7,15 @@ export const JUZ_START_PAGES = [
   342, 362, 382, 402, 422, 442, 462, 482, 502, 522, 542, 562, 582,
 ] as const
 
+/**
+ * Page of the LAST ayah of each Juz (index 0 = Juz 1). Juz 3, 6, 10 and 25 end on the page
+ * where the next Juz starts, so this is not always "next Juz's first page − 1".
+ */
+export const JUZ_END_PAGES = [
+  21, 41, 62, 81, 101, 121, 141, 161, 181, 201, 221, 241, 261, 281, 301, 321, 341,
+  361, 381, 401, 421, 441, 461, 481, 502, 521, 541, 561, 581, 604,
+] as const
+
 /** Page → Juz (1–30) for the Madani Mushaf. */
 export function juzForPage(page: number): number {
   if (!Number.isFinite(page) || page < 1) return 1

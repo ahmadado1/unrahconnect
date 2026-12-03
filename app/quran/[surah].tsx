@@ -56,7 +56,7 @@ import {
 } from "@/app/components/MushafOrnaments"
 import MushafReaderMenu, { MushafTapHint, type MenuAudio, type MenuGoal } from "@/app/components/MushafReaderMenu"
 import MushafPageTurner, { type PageTurnerHandle } from "@/app/components/MushafPageTurner"
-import { surahForPage, surahPageRange } from "@/lib/quranPages"
+import { isSurahEndPage, surahForPage } from "@/lib/quranPages"
 import { lastVisibleVerse, MushafLineContext, pickReadingVerse, verseOrder, type LinePos } from "@/lib/mushafSpot"
 import { goalStats, loadGoals, onGoalsChange, sortGoals } from "@/lib/quranGoals"
 import { toArabicIndic } from "@/lib/mushafFontSize"
@@ -1383,7 +1383,7 @@ export default function SurahScreen() {
   useEffect(() => {
     const TICK = 1000
     const needed = (page: number) =>
-      surahPageRange(surahForPage(page)).end === page ? GOAL_LAST_PAGE_SECONDS * 1000 : GOAL_PAGE_SECONDS * 1000
+      isSurahEndPage(page) ? GOAL_LAST_PAGE_SECONDS * 1000 : GOAL_PAGE_SECONDS * 1000
     const timer = setInterval(() => {
       if (AppState.currentState !== "active") return
       const fresh: number[] = []
