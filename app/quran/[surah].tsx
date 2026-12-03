@@ -4,7 +4,7 @@ import SurahAudioDownload from "@/app/components/SurahAudioDownload"
 import SurahInfoSheet from "@/app/components/SurahInfoSheet"
 import MushafVerseMenu from "@/app/components/MushafVerseMenu"
 import QuranGoalSheet from "@/app/components/QuranGoalSheet"
-import { markPagesRead, recordGoalSpot } from "@/lib/quranGoals"
+import { goalLabel, markGoalReadUpTo, markPagesRead, recordGoalSpot } from "@/lib/quranGoals"
 import { showGoalDone } from "@/lib/goalCelebration"
 import TafsirSheet from "@/app/components/TafsirSheet"
 import MushafFittedLine, { MUSHAF_FONT_BOLD, MUSHAF_INK } from "@/app/components/MushafFittedLine"
@@ -1321,6 +1321,8 @@ export default function SurahScreen() {
   const goalQueueRef = useRef<Set<number>>(new Set())
   /** The furthest ayah seen on screen in this visit: a goal's last page only counts once its last ayah was seen. */
   const goalSeenRef = useRef<{ surah: number; ayah: number } | null>(null)
+  /** Goals already asked about ("finish with missing pages?") in this visit. */
+  const goalAskedRef = useRef<Set<string>>(new Set())
   const goalTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const queueGoalPages = useCallback((pages: number[]) => {
     for (const p of pages) if (Number.isInteger(p) && p > 0) goalQueueRef.current.add(p)
@@ -1329,11 +1331,29 @@ export default function SurahScreen() {
       const batch = [...goalQueueRef.current]
       goalQueueRef.current.clear()
       if (!batch.length) return
-      void markPagesRead(batch, goalSeenRef.current).then(({ goals, finished, doneToday }) => {
+      void markPagesRead(batch, goalSeenRef.current).then(({ goals, finished, doneToday, endMissing }) => {
         if (!goals.length) return
         void scheduleQuranGoalReminders()
         if (finished.length) showGoalDone({ kind: "finished", goal: finished[0], onNewGoal: () => setGoalOpen(true) })
         else if (doneToday.length) showGoalDone({ kind: "today", goal: doneToday[0] })
+        else {
+          // Reached the goal's last ayah, but several pages were never counted: ask once per visit.
+          const miss = endMissing.find(m => !goalAskedRef.current.has(m.goal.id))
+          if (!miss) return
+          goalAskedRef.current.add(miss.goal.id)
+          Alert.alert(t("qgEndMissTitle", { goal: goalLabel(miss.goal, t) }), t("qgEndMissBody", { count: miss.missing }), [
+            { text: t("qgEndMissLater"), style: "cancel" },
+            {
+              text: t("qgEndMissFinish"),
+              onPress: () =>
+                void markGoalReadUpTo(miss.goal.id, miss.goal.endPage).then(r => {
+                  void scheduleQuranGoalReminders()
+                  const done = r.finished[0] ?? r.doneToday[0]
+                  if (done) showGoalDone({ kind: r.finished.length ? "finished" : "today", goal: done, onNewGoal: () => setGoalOpen(true) })
+                }),
+            },
+          ])
+        }
       })
     }, 1500)
   }, [t])

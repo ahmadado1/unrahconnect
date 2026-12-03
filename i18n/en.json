@@ -2952,5 +2952,11 @@
   "qgCel_next": "Set a new goal",
   "qgCel_done": "Alhamdulillah",
   "qgCel_body": "You finished {{goal}} in {{count}} days. Every letter you read is a reward, in shaa Allah.",
-  "qgCel_todayBody": "You read {{goal}} today: {{count}} days in a row, MashaAllah!"
+  "qgCel_todayBody": "You read {{goal}} today: {{count}} days in a row, MashaAllah!",
+  "qgEndMissTitle": "You reached the end of {{goal}}",
+  "qgEndMissBody_one": "1 page wasn't counted (maybe read quickly or on another day). Count it and finish the goal?",
+  "qgEndMissBody_other": "{{count}} pages weren't counted (maybe read quickly or on another day). Count them and finish the goal?",
+  "qgEndMissLater": "Not now",
+  "qgEndMissFinish": "Finish goal",
+  "qgEndMissBody": "{{count}} pages weren't counted (maybe read quickly or on another day). Count them and finish the goal?"
 }

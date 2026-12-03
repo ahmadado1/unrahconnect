@@ -2950,5 +2950,11 @@
   "qgCel_body_one": "{{goal}} hedefini {{count}} günde bitirdiniz. Okunan her harf bir sevaptır, inşallah.",
   "qgCel_body_other": "{{goal}} hedefini {{count}} günde bitirdiniz. Okunan her harf bir sevaptır, inşallah.",
   "qgCel_todayBody_one": "Bugün {{goal}} okudunuz: art arda {{count}} gün, maşallah!",
-  "qgCel_todayBody_other": "Bugün {{goal}} okudunuz: art arda {{count}} gün, maşallah!"
+  "qgCel_todayBody_other": "Bugün {{goal}} okudunuz: art arda {{count}} gün, maşallah!",
+  "qgEndMissTitle": "{{goal}} sonuna ulaştınız",
+  "qgEndMissBody": "{{count}} sayfa sayılmadı (hızlı ya da başka bir gün okunmuş olabilir). Sayılsın ve hedef tamamlansın mı?",
+  "qgEndMissLater": "Şimdi değil",
+  "qgEndMissFinish": "Hedefi tamamla",
+  "qgEndMissBody_one": "{{count}} sayfa sayılmadı (hızlı ya da başka bir gün okunmuş olabilir). Sayılsın ve hedef tamamlansın mı?",
+  "qgEndMissBody_other": "{{count}} sayfa sayılmadı (hızlı ya da başka bir gün okunmuş olabilir). Sayılsın ve hedef tamamlansın mı?"
 }

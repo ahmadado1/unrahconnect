@@ -436,7 +436,11 @@ export default function MulkReadingScreen() {
     void import("@/lib/quranGoals").then(async m => {
       const { surahPageRange } = await import("@/lib/quranPages")
       const r = surahPageRange(67)
-      await m.markPagesRead(Array.from({ length: r.end - r.start + 1 }, (_, i) => r.start + i))
+      const res = await m.markPagesRead(Array.from({ length: r.end - r.start + 1 }, (_, i) => r.start + i))
+      // A goal for this surah just finished (or today's daily goal is done): show the goal card.
+      const { showGoalDone } = await import("@/lib/goalCelebration")
+      if (res.finished[0]) showGoalDone({ kind: "finished", goal: res.finished[0] })
+      else if (res.doneToday[0]) showGoalDone({ kind: "today", goal: res.doneToday[0] })
       const { scheduleQuranGoalReminders } = await import("@/lib/notifications")
       await scheduleQuranGoalReminders()
     }).catch(() => {})

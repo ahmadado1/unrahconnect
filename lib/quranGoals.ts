@@ -301,13 +301,15 @@ export function goalEndVerse(goal: QuranGoal): [number, number] {
 export async function markPagesRead(
   pages: number[],
   reached?: { surah: number; ayah: number } | null,
-): Promise<{ goals: QuranGoal[]; finished: QuranGoal[]; doneToday: QuranGoal[] }> {
+): Promise<{ goals: QuranGoal[]; finished: QuranGoal[]; doneToday: QuranGoal[]; endMissing: { goal: QuranGoal; missing: number }[] }> {
   const goals = await loadGoals()
   const wanted = [...new Set(pages.filter(p => Number.isInteger(p) && p >= 1 && p <= MUSHAF_PAGES))]
-  if (!wanted.length) return { goals, finished: [], doneToday: [] }
+  if (!wanted.length) return { goals, finished: [], doneToday: [], endMissing: [] }
   const today = dayKey()
   const finished: QuranGoal[] = []
   const doneToday: QuranGoal[] = []
+  /** Reached the goal's last ayah, but some earlier pages were never counted (read quickly, or on another day). */
+  const endMissing: { goal: QuranGoal; missing: number }[] = []
   let changed = false
   // The goal's last page needs its last ayah to have been seen (see above).
   const endReached = (goal: QuranGoal) => {
@@ -317,6 +319,11 @@ export async function markPagesRead(
     return reached.surah * 1000 + reached.ayah >= es * 1000 + ea
   }
   const allowed = (goal: QuranGoal, p: number) => p !== goal.endPage || endReached(goal)
+  // The reader is on the goal's last page and has seen its last ayah.
+  const atEnd = (goal: QuranGoal) => wanted.includes(goal.endPage) && endReached(goal)
+  // The last ayah was reached: a few pages the automatic count missed don't block the finish
+  // (up to 1 page, or 20% of the goal). More missing pages: the reader is asked (endMissing).
+  const closeEnough = (total: number, have: number) => total - have <= Math.max(1, Math.floor(total * 0.2))
   const next = goals.map(goal => {
     if (goal.completedAt) return goal
     // Daily goal: count today's pages; when all are read, today is done (streak +1).
@@ -325,10 +332,19 @@ export async function markPagesRead(
       if (state.done.includes(today)) return goal
       const have = new Set(state.pages)
       const fresh = wanted.filter(p => p >= goal.startPage && p <= goal.endPage && !have.has(p) && allowed(goal, p))
-      if (!fresh.length) return goal
+      const totalD = goal.endPage - goal.startPage + 1
+      const ended = atEnd(goal)
+      if (!fresh.length && !ended) return goal
+      let nextPages = [...state.pages, ...fresh].sort((a, b) => a - b)
+      let complete = nextPages.length >= totalD
+      if (!complete && ended) {
+        if (closeEnough(totalD, nextPages.length)) {
+          nextPages = Array.from({ length: totalD }, (_, i) => goal.startPage + i)
+          complete = true
+        } else endMissing.push({ goal, missing: totalD - nextPages.length })
+      }
+      if (!fresh.length && !complete) return goal
       changed = true
-      const nextPages = [...state.pages, ...fresh].sort((a, b) => a - b)
-      const complete = nextPages.length >= goal.endPage - goal.startPage + 1
       const updated: QuranGoal = {
         ...goal,
         log: { ...goal.log, [today]: (goal.log[today] ?? 0) + fresh.length },
@@ -339,24 +355,34 @@ export async function markPagesRead(
     }
     const have = new Set(goal.read)
     const fresh = wanted.filter(p => p >= goal.startPage && p <= goal.endPage && !have.has(p) && allowed(goal, p))
-    if (!fresh.length) return goal
-    changed = true
+    const total = goal.endPage - goal.startPage + 1
+    const ended = atEnd(goal)
+    if (!fresh.length && !ended) return goal
     const updated: QuranGoal = {
       ...goal,
       read: [...goal.read, ...fresh].sort((a, b) => a - b),
-      log: { ...goal.log, [today]: (goal.log[today] ?? 0) + fresh.length },
+      log: fresh.length ? { ...goal.log, [today]: (goal.log[today] ?? 0) + fresh.length } : goal.log,
     }
-    // Finished only when EVERY page of the goal is read.
-    if (updated.read.length >= updated.endPage - updated.startPage + 1) {
+    // Finished when every page is read, or when the last ayah is reached and only a few pages were missed.
+    let complete = updated.read.length >= total
+    if (!complete && ended) {
+      if (closeEnough(total, updated.read.length)) {
+        updated.read = Array.from({ length: total }, (_, i) => goal.startPage + i)
+        complete = true
+      } else endMissing.push({ goal: updated, missing: total - updated.read.length })
+    }
+    if (!fresh.length && !complete) return goal
+    changed = true
+    if (complete) {
       updated.completedAt = new Date().toISOString()
       finished.push(updated)
     }
     return updated
   })
-  if (!changed) return { goals, finished: [], doneToday: [] }
+  if (!changed) return { goals, finished: [], doneToday: [], endMissing }
   const sorted = sortGoals(next)
   await save(sorted)
-  return { goals: sorted, finished, doneToday }
+  return { goals: sorted, finished, doneToday, endMissing }
 }
 
 /**

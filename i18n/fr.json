@@ -2954,5 +2954,12 @@
   "qgCel_body": "Vous avez terminé {{goal}} en {{count}} jours. Chaque lettre lue est une récompense, in shaa Allah.",
   "qgCel_body_many": "Vous avez terminé {{goal}} en {{count}} jours. Chaque lettre lue est une récompense, in shaa Allah.",
   "qgCel_todayBody": "Vous avez lu {{goal}} aujourd'hui : {{count}} jours d'affilée, MashaAllah !",
-  "qgCel_todayBody_many": "Vous avez lu {{goal}} aujourd'hui : {{count}} jours d'affilée, MashaAllah !"
+  "qgCel_todayBody_many": "Vous avez lu {{goal}} aujourd'hui : {{count}} jours d'affilée, MashaAllah !",
+  "qgEndMissTitle": "Vous avez atteint la fin de {{goal}}",
+  "qgEndMissBody": "{{count}} page(s) n'ont pas été comptées (lues rapidement ou un autre jour). Les compter et terminer l'objectif ?",
+  "qgEndMissLater": "Plus tard",
+  "qgEndMissFinish": "Terminer l'objectif",
+  "qgEndMissBody_one": "{{count}} page(s) n'ont pas été comptées (lues rapidement ou un autre jour). Les compter et terminer l'objectif ?",
+  "qgEndMissBody_many": "{{count}} page(s) n'ont pas été comptées (lues rapidement ou un autre jour). Les compter et terminer l'objectif ?",
+  "qgEndMissBody_other": "{{count}} page(s) n'ont pas été comptées (lues rapidement ou un autre jour). Les compter et terminer l'objectif ?"
 }
