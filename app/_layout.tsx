@@ -310,6 +310,11 @@ export default function RootLayout() {
         setTimeout(() => void import("@/lib/pushTokens").then(m => m.syncPushToken(uid)).catch(() => {}), 3000)
       }
       if (event === "SIGNED_OUT") void import("@/lib/pushTokens").then(m => m.removePushTokenOnSignOut()).catch(() => {})
+      // Fake-account guard: this account is open on this phone today (once a day).
+      if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && session?.user?.id) {
+        const uid = session.user.id
+        setTimeout(() => void import("@/lib/deviceGuard").then(m => m.noteAppOpen(uid)).catch(() => {}), 4000)
+      }
       // Cloud backup of settings: restore after login (reinstall / new phone), then keep saving.
       if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && session) {
         setTimeout(() => {
@@ -348,6 +353,13 @@ export default function RootLayout() {
     }, 60 * 1000)
     const settingsAppState = AppState.addEventListener("change", state => {
       if (state === "background") void import("@/lib/cloudSync").then(m => m.syncSettings()).catch(() => {})
+      // Back in the app on a new day: note the day for the fake-account guard (once a day).
+      if (state === "active") {
+        void supabase.auth.getSession().then(({ data }) => {
+          const uid = data.session?.user?.id
+          if (uid) void import("@/lib/deviceGuard").then(m => m.noteAppOpen(uid)).catch(() => {})
+        }).catch(() => {})
+      }
     })
 
     const onLanguageChanged = (lng: string) => void syncUserLanguage(lng)

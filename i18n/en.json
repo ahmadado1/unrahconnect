@@ -2958,5 +2958,6 @@
   "qgEndMissBody_other": "{{count}} pages weren't counted (maybe read quickly or on another day). Count them and finish the goal?",
   "qgEndMissLater": "Not now",
   "qgEndMissFinish": "Finish goal",
-  "qgEndMissBody": "{{count}} pages weren't counted (maybe read quickly or on another day). Count them and finish the goal?"
+  "qgEndMissBody": "{{count}} pages weren't counted (maybe read quickly or on another day). Count them and finish the goal?",
+  "useRealEmail": "Please sign up with your real email (Gmail, Yahoo, Outlook, iCloud…). Temporary email addresses aren't accepted."
 }

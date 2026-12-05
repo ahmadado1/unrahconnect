@@ -2961,5 +2961,6 @@
   "qgEndMissFinish": "Terminer l'objectif",
   "qgEndMissBody_one": "{{count}} page(s) n'ont pas été comptées (lues rapidement ou un autre jour). Les compter et terminer l'objectif ?",
   "qgEndMissBody_many": "{{count}} page(s) n'ont pas été comptées (lues rapidement ou un autre jour). Les compter et terminer l'objectif ?",
-  "qgEndMissBody_other": "{{count}} page(s) n'ont pas été comptées (lues rapidement ou un autre jour). Les compter et terminer l'objectif ?"
+  "qgEndMissBody_other": "{{count}} page(s) n'ont pas été comptées (lues rapidement ou un autre jour). Les compter et terminer l'objectif ?",
+  "useRealEmail": "Inscrivez-vous avec votre vraie adresse e-mail (Gmail, Yahoo, Outlook, iCloud…). Les adresses e-mail temporaires ne sont pas acceptées."
 }

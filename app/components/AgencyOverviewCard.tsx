@@ -55,7 +55,10 @@ export default function AgencyOverviewCard({ style }: { style?: object }) {
             supabase.from("agent_pilgrims").select("id", { count: "exact", head: true }).eq("agent_id", profile.id),
             supabase.from("agent_leads").select("id", { count: "exact", head: true }).eq("agent_id", profile.id).gte("created_at", weekAgo),
           ])
-          if (!cancelled) setNumbers({ pilgrims: pilgrims.count ?? 0, contacts: contacts.count ?? 0 })
+          // Real pilgrims only (fake / throwaway accounts don't count). Falls back to all if the SQL isn't installed yet.
+          const real = await supabase.rpc("real_pilgrim_count", { p_agent: profile.id })
+          const pilgrimCount = !real.error && real.data ? Number((real.data as any).real ?? 0) : pilgrims.count ?? 0
+          if (!cancelled) setNumbers({ pilgrims: pilgrimCount, contacts: contacts.count ?? 0 })
         } catch (e) {
           console.log("Agency card load error:", e)
         }

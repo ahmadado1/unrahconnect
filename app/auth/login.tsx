@@ -154,6 +154,9 @@ export default function LoginScreen() {
             setError(t("networkError"))
           } else if (signUpError.message.includes("already registered") || signUpError.message.includes("already exists")) {
             setError(t("emailAlreadyRegistered"))
+          } else if (/disposable|Database error saving new user/i.test(signUpError.message)) {
+            // Throwaway / temp-mail address (blocked on the server: blocked_email_domains).
+            setError(t("useRealEmail"))
           } else {
             console.log("Signup error:", signUpError.message)
             setError(t("somethingWentWrong"))

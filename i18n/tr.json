@@ -2956,5 +2956,6 @@
   "qgEndMissLater": "Şimdi değil",
   "qgEndMissFinish": "Hedefi tamamla",
   "qgEndMissBody_one": "{{count}} sayfa sayılmadı (hızlı ya da başka bir gün okunmuş olabilir). Sayılsın ve hedef tamamlansın mı?",
-  "qgEndMissBody_other": "{{count}} sayfa sayılmadı (hızlı ya da başka bir gün okunmuş olabilir). Sayılsın ve hedef tamamlansın mı?"
+  "qgEndMissBody_other": "{{count}} sayfa sayılmadı (hızlı ya da başka bir gün okunmuş olabilir). Sayılsın ve hedef tamamlansın mı?",
+  "useRealEmail": "Lütfen gerçek e-posta adresinizle kaydolun (Gmail, Yahoo, Outlook, iCloud…). Geçici e-posta adresleri kabul edilmez."
 }
