@@ -7,7 +7,8 @@ import { Ionicons } from "@expo/vector-icons";
 import * as AppleAuthentication from "expo-apple-authentication";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next"
+import EmailCodeScreen from "@/app/components/EmailCodeScreen";
 import {
   Keyboard,
   Platform,
@@ -76,6 +77,8 @@ export default function LoginScreen() {
   const [fullName, setFullName] = useState("")
   const [gender, setGender] = useState<"male" | "female">("male")
   const [phoneOpen, setPhoneOpen] = useState(false)
+  // "Enter the code we emailed you" (sign-up needs a real inbox). sendOnOpen: came from login.
+  const [codeFor, setCodeFor] = useState<{ email: string; name: string; sendOnOpen?: boolean } | null>(null)
   // Phone login button is hidden until the switch in Supabase (app_config) is turned on
   const [phoneEnabled, setPhoneEnabled] = useState(false)
   const { t } = useTranslation()
@@ -145,7 +148,7 @@ export default function LoginScreen() {
 
     try {
       if (isSignUp) {
-        const { error: signUpError } = await supabase.auth.signUp({
+        const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
           email: cleanEmail, password,
           options: { data: { full_name: fullName.trim(), gender } }
         })
@@ -161,6 +164,9 @@ export default function LoginScreen() {
             console.log("Signup error:", signUpError.message)
             setError(t("somethingWentWrong"))
           }
+        } else if (!signUpData.session) {
+          // "Confirm email" is on in Supabase: the account works once the emailed code is entered.
+          setCodeFor({ email: cleanEmail, name: fullName })
         } else {
           sendWelcomeEmail(fullName, cleanEmail)
           // Agent code is collected on the profile setup screen
@@ -174,7 +180,8 @@ export default function LoginScreen() {
           } else if (error.message.includes("Invalid login")) {
             setError(t("wrongEmailOrPassword"))
           } else if (error.message.includes("Email not confirmed")) {
-            setError(t("confirmEmailFirst"))
+            // Signed up but never entered the code: send a fresh one and ask for it.
+            setCodeFor({ email: cleanEmail, name: "", sendOnOpen: true })
           } else {
             setError(t(errorMessageKey(error)))
           }
@@ -300,6 +307,27 @@ export default function LoginScreen() {
 
   if (phoneOpen) {
     return <PhoneLogin onBack={() => setPhoneOpen(false)} />
+  }
+
+  // ─── EMAIL CODE SCREEN (after sign-up) ─────────────────────────────────────
+
+  if (codeFor) {
+    return (
+      <EmailCodeScreen
+        email={codeFor.email}
+        sendOnOpen={codeFor.sendOnOpen}
+        onBack={() => setCodeFor(null)}
+        onVerified={async () => {
+          const target = codeFor
+          setCodeFor(null)
+          const { data } = await supabase.auth.getUser()
+          const meta = data.user?.user_metadata ?? {}
+          if (!target.sendOnOpen) sendWelcomeEmail(target.name || String(meta.full_name || ""), target.email)
+          // Profile not set up yet (normal right after sign-up): the setup screen, else Home.
+          router.replace((meta.profile_complete ? "/(tabs)" : "/auth/setup") as any)
+        }}
+      />
+    )
   }
 
   // ─── MAIN SCREEN ───────────────────────────────────────────────────────────

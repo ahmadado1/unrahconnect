@@ -2957,5 +2957,10 @@
   "qgEndMissFinish": "Hedefi tamamla",
   "qgEndMissBody_one": "{{count}} sayfa sayılmadı (hızlı ya da başka bir gün okunmuş olabilir). Sayılsın ve hedef tamamlansın mı?",
   "qgEndMissBody_other": "{{count}} sayfa sayılmadı (hızlı ya da başka bir gün okunmuş olabilir). Sayılsın ve hedef tamamlansın mı?",
-  "useRealEmail": "Lütfen gerçek e-posta adresinizle kaydolun (Gmail, Yahoo, Outlook, iCloud…). Geçici e-posta adresleri kabul edilmez."
+  "useRealEmail": "Lütfen gerçek e-posta adresinizle kaydolun (Gmail, Yahoo, Outlook, iCloud…). Geçici e-posta adresleri kabul edilmez.",
+  "emailCodeTitle": "E-postanızı kontrol edin",
+  "emailCodeSubtitle": "{{email}} adresine 6 haneli bir kod gönderdik. Hesabınızı oluşturmayı bitirmek için girin.",
+  "emailCodeWrong": "Bu kod yanlış veya süresi dolmuş. Son e-postaya bakın ya da Tekrar gönder'e dokunun.",
+  "emailCodeSpam": "Bulamıyor musunuz? Spam veya Promosyonlar klasörüne bakın.",
+  "emailCodeChange": "Başka bir e-posta kullan"
 }

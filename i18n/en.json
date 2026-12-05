@@ -2959,5 +2959,10 @@
   "qgEndMissLater": "Not now",
   "qgEndMissFinish": "Finish goal",
   "qgEndMissBody": "{{count}} pages weren't counted (maybe read quickly or on another day). Count them and finish the goal?",
-  "useRealEmail": "Please sign up with your real email (Gmail, Yahoo, Outlook, iCloud…). Temporary email addresses aren't accepted."
+  "useRealEmail": "Please sign up with your real email (Gmail, Yahoo, Outlook, iCloud…). Temporary email addresses aren't accepted.",
+  "emailCodeTitle": "Check your email",
+  "emailCodeSubtitle": "We sent a 6-digit code to {{email}}. Enter it to finish creating your account.",
+  "emailCodeWrong": "That code is wrong or has expired. Check the latest email or tap Resend.",
+  "emailCodeSpam": "Can't find it? Check your Spam or Promotions folder.",
+  "emailCodeChange": "Use a different email"
 }
