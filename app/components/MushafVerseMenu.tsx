@@ -1,5 +1,5 @@
-// Menu that opens when you tap a verse number in Mushaf mode.
-// Same actions as the verse cards in Read mode: play the verse, tafsir, bookmark, choose the reciter.
+// Ayah menu: tap a verse number in Mushaf mode, or long-press / "…" on a verse card in Read mode.
+// Play the verse, tafsir, Ask AI about it, bookmark, copy, share, choose the reciter.
 import TouchableOpacity from "@/app/components/AppPressable"
 import { useTheme } from "@/context/themeContext"
 import { Ionicons } from "@expo/vector-icons"
@@ -7,7 +7,6 @@ import { useTranslation } from "react-i18next"
 import { Modal, Pressable, StyleSheet, Text, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
-const NAVY = "#1E3A5F"
 const GOLD = "#C9A84C"
 
 type Props = {
@@ -21,21 +20,29 @@ type Props = {
   onTafsir: () => void
   onBookmark: () => void
   onReciter: () => void
+  onCopy?: () => void
+  onShare?: () => void
+  onAskAI?: () => void
 }
 
-export default function MushafVerseMenu({ target, isPlayingThis, isBookmarked, canBookmark, onClose, onPlay, onTafsir, onBookmark, onReciter }: Props) {
+/** One line of the menu: gold icon + label. */
+function MenuRow({ icon, label, onPress, textColor, borderColor }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; textColor: string; borderColor: string }) {
+  return (
+    <TouchableOpacity style={[styles.row, { borderColor }]} onPress={onPress}>
+      <View style={styles.rowIcon}>
+        <Ionicons name={icon} size={20} color={GOLD} />
+      </View>
+      <Text style={[styles.rowText, { color: textColor }]}>{label}</Text>
+    </TouchableOpacity>
+  )
+}
+
+export default function MushafVerseMenu({ target, isPlayingThis, isBookmarked, canBookmark, onClose, onPlay, onTafsir, onBookmark, onReciter, onCopy, onShare, onAskAI }: Props) {
   const { theme } = useTheme()
   const { t } = useTranslation()
   const insets = useSafeAreaInsets()
 
-  const Row = ({ icon, label, onPress }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void }) => (
-    <TouchableOpacity style={[styles.row, { borderColor: theme.border }]} onPress={onPress}>
-      <View style={styles.rowIcon}>
-        <Ionicons name={icon} size={20} color={GOLD} />
-      </View>
-      <Text style={[styles.rowText, { color: theme.text }]}>{label}</Text>
-    </TouchableOpacity>
-  )
+  const rowColors = { textColor: theme.text, borderColor: theme.border }
 
   return (
     <Modal visible={target !== null} transparent animationType="slide" onRequestClose={onClose}>
@@ -53,15 +60,18 @@ export default function MushafVerseMenu({ target, isPlayingThis, isBookmarked, c
                 {target.surah}:{target.ayah}
               </Text>
               <TouchableOpacity onPress={onClose} style={styles.close} accessibilityLabel={t("close")}>
-                <Ionicons name="close" size={20} color={NAVY} />
+                <Ionicons name="close" size={20} color={theme.text} />
               </TouchableOpacity>
             </View>
-            <Row icon={isPlayingThis ? "pause-circle" : "play-circle-outline"} label={t("qaPlayVerse")} onPress={onPlay} />
-            <Row icon="book-outline" label={t("tafsirTitle")} onPress={onTafsir} />
+            <MenuRow {...rowColors} icon={isPlayingThis ? "pause-circle" : "play-circle-outline"} label={t("qaPlayVerse")} onPress={onPlay} />
+            <MenuRow {...rowColors} icon="book-outline" label={t("tafsirTitle")} onPress={onTafsir} />
+            {onAskAI ? <MenuRow {...rowColors} icon="sparkles-outline" label={t("ayahAskAi")} onPress={onAskAI} /> : null}
             {canBookmark ? (
-              <Row icon={isBookmarked ? "bookmark" : "bookmark-outline"} label={t(isBookmarked ? "vmRemoveBookmark" : "vmBookmark")} onPress={onBookmark} />
+              <MenuRow {...rowColors} icon={isBookmarked ? "bookmark" : "bookmark-outline"} label={t(isBookmarked ? "vmRemoveBookmark" : "vmBookmark")} onPress={onBookmark} />
             ) : null}
-            <Row icon="mic-outline" label={t("vmReciter")} onPress={onReciter} />
+            {onCopy ? <MenuRow {...rowColors} icon="copy-outline" label={t("copyAyah", { defaultValue: "Copy ayah" })} onPress={onCopy} /> : null}
+            {onShare ? <MenuRow {...rowColors} icon="share-outline" label={t("ayahShare")} onPress={onShare} /> : null}
+            <MenuRow {...rowColors} icon="mic-outline" label={t("vmReciter")} onPress={onReciter} />
           </>
         ) : null}
       </View>

@@ -3,6 +3,8 @@ import VerseAudioDownload from "@/app/components/VerseAudioDownload"
 import SurahAudioDownload from "@/app/components/SurahAudioDownload"
 import SurahInfoSheet from "@/app/components/SurahInfoSheet"
 import MushafVerseMenu from "@/app/components/MushafVerseMenu"
+import AyahAISheet, { type AyahForAI } from "@/app/components/AyahAISheet"
+import { parseTajweed, tajweedColor, useTajweedSurah, type TajweedSegment } from "@/lib/tajweed"
 import QuranGoalSheet from "@/app/components/QuranGoalSheet"
 import { goalLabel, markGoalReadUpTo, markPagesRead, recordGoalSpot } from "@/lib/quranGoals"
 import { showGoalDone } from "@/lib/goalCelebration"
@@ -13,6 +15,7 @@ import MushafSettingsDrawer, {
   MushafPageDesignSection,
   MushafPageTurnSection,
   MushafThemeSection,
+  TajweedSection,
   MushafFontSection,
   MushafReadModeSection,
   MushafTextSizeSection,
@@ -81,7 +84,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter, Stack } from "expo-rou
 import { StatusBar } from "expo-status-bar"
 import { memo, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
-import { ActivityIndicator, Alert, AppState, Dimensions, FlatList, Platform, ScrollView, StyleSheet, Text, View } from "react-native"
+import { ActivityIndicator, Alert, AppState, Dimensions, FlatList, Platform, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native"
 import * as Clipboard from "expo-clipboard"
 import * as Haptics from "expo-haptics"
 import TouchableOpacity from "@/app/components/AppPressable"
@@ -1177,6 +1180,11 @@ type VerseRowProps = {
   pageLabel: string
   /** Reader colours (same as the Mushaf) */
   pal: ReaderPalette
+  /** Tajweed colours on: the ayah as coloured pieces (else null) */
+  tajweed?: TajweedSegment[] | null
+  /** Long-press or "…": the ayah menu (Ask AI, share, reciter…) */
+  onMore: (verse: Verse) => void
+  moreLabel: string
 }
 
 const VerseRow = memo(function VerseRow({
@@ -1202,6 +1210,9 @@ const VerseRow = memo(function VerseRow({
   newPage,
   pageLabel,
   pal,
+  tajweed,
+  onMore,
+  moreLabel,
 }: VerseRowProps) {
   return (
     <>
@@ -1212,7 +1223,11 @@ const VerseRow = memo(function VerseRow({
         <View style={[styles.pageDividerLine, { backgroundColor: borderColor }]} />
       </View>
     ) : null}
-    <View style={[styles.verseCard, { backgroundColor: cardColor, borderColor }, isCurrent && styles.verseCardPlaying]}>
+    <Pressable
+      onLongPress={() => onMore(verse)}
+      delayLongPress={350}
+      style={[styles.verseCard, { backgroundColor: cardColor, borderColor }, isCurrent && styles.verseCardPlaying]}
+    >
       {/* Thin inner gold line, like the frame of a Mushaf page */}
       <View pointerEvents="none" style={[styles.verseInnerLine, { borderColor }]} />
       <View style={styles.verseTop}>
@@ -1237,9 +1252,26 @@ const VerseRow = memo(function VerseRow({
           <TouchableOpacity onPress={() => onBookmark(verse)}>
             <Ionicons name={isBookmarked ? "bookmark" : "bookmark-outline"} size={18} color={gold} />
           </TouchableOpacity>
+          {/* More: Ask AI, share, reciter… (same as a long-press on the card) */}
+          <TouchableOpacity onPress={() => onMore(verse)} hitSlop={8} accessibilityLabel={moreLabel}>
+            <Ionicons name="ellipsis-horizontal-circle-outline" size={20} color={gold} />
+          </TouchableOpacity>
         </View>
       </View>
-      <Text style={arabicStyle}>{arabicText}</Text>
+      {tajweed ? (
+        // One Text with coloured pieces inside, so Arabic letters stay joined across colours.
+        <Text style={arabicStyle}>
+          {tajweed.map((seg, i) =>
+            seg.rule ? (
+              <Text key={i} style={{ color: tajweedColor(seg.rule, pal.dark) }}>{seg.text}</Text>
+            ) : (
+              seg.text
+            ),
+          )}
+        </Text>
+      ) : (
+        <Text style={arabicStyle}>{arabicText}</Text>
+      )}
       {verse.translation ? (
         <>
           <View style={styles.verseDividerRow}>
@@ -1250,7 +1282,7 @@ const VerseRow = memo(function VerseRow({
           <Text style={[styles.verseTranslation, { color: translationColor, fontSize: translationSize, lineHeight: Math.round(translationSize * 1.65) }]}>{verse.translation}</Text>
         </>
       ) : null}
-    </View>
+    </Pressable>
     </>
   )
 })
@@ -2103,6 +2135,36 @@ const fetchWithRetry = async (url: string, retries = 3): Promise<Response> => {
     }, []),
   )
 
+  // ─── Tajweed colours (Read mode, Aa → Tajweed) ───
+  const tajweedOn = reader.prefs.tajweed && viewMode === "verses"
+  const tajweed = useTajweedSurah(surahNumber, tajweedOn)
+  const tajweedParsed = useMemo(() => {
+    if (!tajweedOn || !tajweed.data) return null
+    const map = new Map<number, TajweedSegment[]>()
+    for (const [k, html] of Object.entries(tajweed.data)) map.set(Number(k), parseTajweed(html))
+    return map
+  }, [tajweedOn, tajweed.data])
+
+  // ─── Ayah menu (Read mode: long-press or "…"; Mushaf mode: tap the verse number) ───
+  const openVerseMenu = useCallback(
+    (verse: Verse) => setVerseMenu({ surah: surahNumber, ayah: verse.number, name: String(name || "") }),
+    [surahNumber, name],
+  )
+  const [ayahAI, setAyahAI] = useState<AyahForAI | null>(null)
+  /** Arabic + translation of any ayah (another surah's too, when tapped on a shared Mushaf page). */
+  const ayahText = useCallback(
+    async (v: { surah: number; ayah: number }) => {
+      const here = v.surah === surahNumber ? verseList.find(x => x.number === v.ayah) : undefined
+      if (here) return { arabic: here.text, translation: here.translation }
+      const other = await readSurahOfflineFirst(v.surah, normalizeReadLanguage(i18n.language)).catch(() => null)
+      const found = other?.find(x => x.number === v.ayah)
+      return found ? { arabic: found.text, translation: found.translation } : null
+    },
+    [surahNumber, verseList],
+  )
+  const ayahRef = (v: { surah: number; ayah: number; name: string }) =>
+    `${v.name || getSurahMeta(v.surah)?.englishName || ""} ${v.surah}:${v.ayah}`.trim()
+
   const renderVerse = ({ item, index }: { item: Verse; index: number }) => {
     const isCurrent = playingHere && playback.ayah === item.number
     // "Page N" divider when this ayah starts a new Mushaf page (not above the very first ayah).
@@ -2115,8 +2177,11 @@ const fetchWithRetry = async (url: string, retries = 3): Promise<Response> => {
         isLoading={isCurrent && playback.loading}
         isPlaying={isCurrent && playback.playing}
         isBookmarked={bookmarked.has(item.number)}
-        arabicStyle={useQpcHere && item.qpc ? qpcArabicStyle : verseArabicStyle}
+        arabicStyle={tajweedParsed?.has(item.number) ? verseArabicStyle : useQpcHere && item.qpc ? qpcArabicStyle : verseArabicStyle}
         arabicText={useQpcHere && item.qpc ? item.qpc : item.text}
+        tajweed={tajweedParsed?.get(item.number) ?? null}
+        onMore={openVerseMenu}
+        moreLabel={t("ayahMore")}
         cardColor={rp.labBg}
         borderColor={`${rp.gold}66`}
         gold={rp.gold}
@@ -2476,7 +2541,41 @@ const fetchWithRetry = async (url: string, retries = 3): Promise<Response> => {
       setVerseMenu(null)
       setTimeout(() => setReciterPickerOpen(true), 250)
     }}
+    onAskAI={() => {
+      const v = verseMenu
+      setVerseMenu(null)
+      if (!v) return
+      void ayahText(v).then(txt => {
+        if (!txt) {
+          Alert.alert(t("networkError"))
+          return
+        }
+        setTimeout(() => setAyahAI({ ...v, name: v.name || getSurahMeta(v.surah)?.englishName || "", ...txt }), 250)
+      })
+    }}
+    onCopy={() => {
+      const v = verseMenu
+      setVerseMenu(null)
+      if (!v) return
+      void ayahText(v).then(async txt => {
+        if (!txt) return
+        await Clipboard.setStringAsync([txt.arabic, txt.translation, `(${ayahRef(v)}) · UmrahConnect`].filter(Boolean).join("\n\n"))
+        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
+        Alert.alert(t("copyAyahDone", { defaultValue: "Ayah copied" }))
+      })
+    }}
+    onShare={() => {
+      const v = verseMenu
+      setVerseMenu(null)
+      if (!v) return
+      void ayahText(v).then(txt => {
+        if (!txt) return
+        const message = [txt.arabic, txt.translation, `(${ayahRef(v)})`, t("ayahShareFooter")].filter(Boolean).join("\n\n")
+        setTimeout(() => void Share.share({ message }).catch(() => {}), 300)
+      })
+    }}
   />
+  <AyahAISheet target={ayahAI} onClose={() => setAyahAI(null)} />
   <SurahInfoSheet
     visible={surahInfoOpen}
     surah={infoSurah ?? surahNumber}
@@ -2508,6 +2607,13 @@ const fetchWithRetry = async (url: string, retries = 3): Promise<Response> => {
   />
   <MushafSettingsDrawer visible={settingsOpen} onClose={closeSettings}>
     <MushafThemeSection theme={reader.prefs.theme} onSelect={reader.setTheme} />
+    {viewMode === "verses" ? (
+      <TajweedSection
+        on={reader.prefs.tajweed}
+        status={tajweed.status}
+        onToggle={() => reader.setTajweed(!reader.prefs.tajweed)}
+      />
+    ) : null}
     {viewMode === "mushaf" ? (
       <>
         <MushafPageDesignSection design={reader.prefs.design} onSelect={reader.setDesign} />

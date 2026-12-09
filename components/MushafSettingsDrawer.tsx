@@ -32,6 +32,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { usePremium } from "@/lib/premium"
 import { PALETTES, type PageDesign, type PageTurn, type ReaderTheme } from "@/lib/mushafReader"
+import { TAJWEED_LEGEND, tajweedColor } from "@/lib/tajweed"
 
 const NAVY = "#1E3A5F"
 const GOLD = "#C9A84C"
@@ -572,7 +573,55 @@ export function MushafPageTurnSection({ turn, onSelect }: { turn: PageTurn; onSe
   )
 }
 
+/**
+ * Read mode: Tajweed colours on / off, with the colour legend while on.
+ * status: loading (downloading this surah's Tajweed text) / offline (couldn't download).
+ */
+export function TajweedSection({ on, status, onToggle }: { on: boolean; status: string; onToggle: () => void }) {
+  const { t } = useTranslation()
+  return (
+    <MushafSettingsSection title={t("tajweedSection")}>
+      <Pressable
+        onPress={onToggle}
+        style={[styles.tajRow, on && styles.turnItemOn]}
+        accessibilityRole="switch"
+        accessibilityState={{ checked: on }}
+        accessibilityLabel={t("tajweedToggle")}
+      >
+        <Ionicons name="color-palette-outline" size={20} color={GOLD} />
+        <Text style={[styles.tajTitle, on && { color: GOLD }]}>{t("tajweedToggle")}</Text>
+        <Ionicons name={on ? "checkmark-circle" : "ellipse-outline"} size={22} color={on ? GOLD : "rgba(255,255,255,0.5)"} />
+      </Pressable>
+      {on && status === "loading" ? <Text style={styles.tajNote}>{t("tajweedLoading")}</Text> : null}
+      {on && status === "offline" ? <Text style={styles.tajNote}>{t("tajweedOffline")}</Text> : null}
+      {on ? (
+        <View style={styles.tajLegend}>
+          {TAJWEED_LEGEND.map(item => (
+            <View key={item.key} style={styles.tajLegendRow}>
+              <View style={[styles.tajDot, { backgroundColor: tajweedColor(item.sample, true) }]} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.tajLegendName}>{t(`tajweed_${item.key}`)}</Text>
+                <Text style={styles.tajLegendHint}>{t(`tajweed_${item.key}_hint`)}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+      ) : (
+        <Text style={styles.tajNote}>{t("tajweedHint")}</Text>
+      )}
+    </MushafSettingsSection>
+  )
+}
+
 const styles = StyleSheet.create({
+  tajRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 12, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: "rgba(255,255,255,0.12)", backgroundColor: "rgba(255,255,255,0.05)" },
+  tajTitle: { flex: 1, color: "rgba(255,255,255,0.9)", fontSize: 14.5, fontWeight: "700" },
+  tajNote: { color: "rgba(255,255,255,0.6)", fontSize: 12, marginTop: 8, lineHeight: 17 },
+  tajLegend: { marginTop: 10, gap: 8 },
+  tajLegendRow: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
+  tajDot: { width: 14, height: 14, borderRadius: 7, marginTop: 3 },
+  tajLegendName: { color: "#fff", fontSize: 13.5, fontWeight: "700" },
+  tajLegendHint: { color: "rgba(255,255,255,0.65)", fontSize: 12, marginTop: 1 },
   turnItem: { flex: 1, alignItems: "center", gap: 6, paddingVertical: 12, borderRadius: 12, borderWidth: 1, borderColor: "rgba(255,255,255,0.12)", backgroundColor: "rgba(255,255,255,0.05)" },
   turnItemOn: { borderColor: GOLD, borderWidth: 2, backgroundColor: "rgba(201,168,76,0.12)" },
   themeRow: { flexDirection: "row", gap: 8 },

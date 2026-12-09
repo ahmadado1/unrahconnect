@@ -11,12 +11,13 @@ export type ReaderTheme = "classic" | "sepia" | "night" | "auto"
 export type PageDesign = "ornate" | "simple"
 /** turn = the page lifts and turns like a book; slide = pages slide sideways. */
 export type PageTurn = "turn" | "slide"
-export type ReaderPrefs = { theme: ReaderTheme; design: PageDesign; turn: PageTurn }
+/** tajweed: colour the Tajweed rules in verse-by-verse mode. */
+export type ReaderPrefs = { theme: ReaderTheme; design: PageDesign; turn: PageTurn; tajweed: boolean }
 
 // Older Android phones (Android 9 and below) start with the simple slide, which is lighter;
 // everyone can switch in Aa → Page turn.
 const OLD_ANDROID = Platform.OS === "android" && typeof Platform.Version === "number" && Platform.Version < 29
-const DEFAULT_PREFS: ReaderPrefs = { theme: "classic", design: "ornate", turn: OLD_ANDROID ? "slide" : "turn" }
+const DEFAULT_PREFS: ReaderPrefs = { theme: "classic", design: "ornate", turn: OLD_ANDROID ? "slide" : "turn", tajweed: false }
 const THEMES: ReaderTheme[] = ["classic", "sepia", "night", "auto"]
 const DESIGNS: PageDesign[] = ["ornate", "simple"]
 const TURNS: PageTurn[] = ["turn", "slide"]
@@ -84,6 +85,7 @@ function clean(raw: unknown): ReaderPrefs {
     theme: THEMES.includes(p.theme as ReaderTheme) ? (p.theme as ReaderTheme) : DEFAULT_PREFS.theme,
     design: DESIGNS.includes(p.design as PageDesign) ? (p.design as PageDesign) : DEFAULT_PREFS.design,
     turn: TURNS.includes(p.turn as PageTurn) ? (p.turn as PageTurn) : DEFAULT_PREFS.turn,
+    tajweed: typeof p.tajweed === "boolean" ? p.tajweed : DEFAULT_PREFS.tajweed,
   }
 }
 
@@ -122,5 +124,6 @@ export function useMushafReader(appDark?: boolean) {
     setTheme: (theme: ReaderTheme) => save({ theme }),
     setDesign: (design: PageDesign) => save({ design }),
     setTurn: (turn: PageTurn) => save({ turn }),
+    setTajweed: (tajweed: boolean) => save({ tajweed }),
   }
 }
