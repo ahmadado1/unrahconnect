@@ -3,7 +3,7 @@
 // rule marked, e.g. <tajweed class=ghunnah>نّ</tajweed>. Downloaded once per surah, then kept on
 // the phone (works offline afterwards).
 import * as FileSystem from "expo-file-system/legacy"
-import { useEffect, useState } from "react"
+import { createContext, useEffect, useMemo, useState } from "react"
 import { fetchWithTimeout } from "./fetchWithTimeout"
 
 export type TajweedRule =
@@ -143,3 +143,92 @@ export function useTajweedSurah(surah: number, enabled: boolean) {
   if (fetched?.surah === surah) return { surah, data: fetched.data, status: fetched.data ? ("ready" as const) : ("offline" as const) }
   return { surah, data: null, status: enabled ? ("loading" as const) : ("idle" as const) }
 }
+
+// ─── Mushaf mode: Tajweed per page, word by word ─────────────────────────────
+
+/** Arabic letters only (no vowel marks, small signs or tatweel): to check two words are the same word. */
+export function baseLetters(text: string) {
+  return text.replace(/[ؐ-ًؚ-ٰٟۖ-ۭـ\s]/g, "")
+}
+
+/** One ayah's coloured pieces, split into words (word 1 = index 0), like the Mushaf page's words. */
+export function tajweedWords(html: string): TajweedSegment[][] {
+  const words: TajweedSegment[][] = [[]]
+  for (const seg of parseTajweed(html)) {
+    const parts = seg.text.split(/(\s+)/)
+    for (const part of parts) {
+      if (!part) continue
+      if (/^\s+$/.test(part)) {
+        if (words[words.length - 1].length) words.push([])
+        continue
+      }
+      words[words.length - 1].push({ text: part, rule: seg.rule })
+    }
+  }
+  return words.filter(w => w.length)
+}
+
+const pageMemory = new Map<number, Record<string, string>>()
+
+/** "surah:ayah" → Tajweed-marked text for every ayah on a Mushaf page (phone copy first). */
+export async function loadTajweedPage(page: number): Promise<Record<string, string> | null> {
+  const hit = pageMemory.get(page)
+  if (hit) return hit
+  const d = dir()
+  if (d) {
+    try {
+      const cached = JSON.parse(await FileSystem.readAsStringAsync(`${d}page_${page}.json`))
+      if (cached && typeof cached === "object") {
+        pageMemory.set(page, cached)
+        return cached
+      }
+    } catch {}
+  }
+  try {
+    const res = await fetchWithTimeout(`https://api.quran.com/api/v4/quran/verses/uthmani_tajweed?page_number=${page}`, {}, 20000)
+    if (!res.ok) return null
+    const json = await res.json()
+    const out: Record<string, string> = {}
+    for (const v of json?.verses ?? []) {
+      if (typeof v.verse_key === "string" && typeof v.text_uthmani_tajweed === "string") out[v.verse_key] = v.text_uthmani_tajweed
+    }
+    if (!Object.keys(out).length) return null
+    pageMemory.set(page, out)
+    if (d) {
+      void FileSystem.makeDirectoryAsync(d, { intermediates: true })
+        .catch(() => {})
+        .then(() => FileSystem.writeAsStringAsync(`${d}page_${page}.json`, JSON.stringify(out)))
+        .catch(() => {})
+    }
+    return out
+  } catch {
+    return null
+  }
+}
+
+/** Mushaf page: verse key → words → coloured pieces (null while off / loading / offline). */
+export function useTajweedPage(page: number, enabled: boolean) {
+  const [fetched, setFetched] = useState<{ page: number; data: Record<string, string> | null } | null>(null)
+  useEffect(() => {
+    if (!enabled || !page || pageMemory.has(page)) return
+    let active = true
+    void loadTajweedPage(page).then(data => {
+      if (active) setFetched({ page, data })
+    })
+    return () => {
+      active = false
+    }
+  }, [page, enabled])
+  const raw = enabled ? pageMemory.get(page) ?? (fetched?.page === page ? fetched.data : null) : null
+  const words = useMemo(() => {
+    if (!raw) return null
+    const map = new Map<string, TajweedSegment[][]>()
+    for (const [key, html] of Object.entries(raw)) map.set(key, tajweedWords(html))
+    return map
+  }, [raw])
+  const status = !enabled ? "idle" : raw ? "ready" : fetched?.page === page ? "offline" : "loading"
+  return { words, status }
+}
+
+/** Given to the Mushaf lines of a page while Tajweed colours are on. */
+export const TajweedWordsContext = createContext<{ words: Map<string, TajweedSegment[][]>; dark: boolean } | null>(null)

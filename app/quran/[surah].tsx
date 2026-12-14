@@ -4,7 +4,7 @@ import SurahAudioDownload from "@/app/components/SurahAudioDownload"
 import SurahInfoSheet from "@/app/components/SurahInfoSheet"
 import MushafVerseMenu from "@/app/components/MushafVerseMenu"
 import AyahAISheet, { type AyahForAI } from "@/app/components/AyahAISheet"
-import { parseTajweed, tajweedColor, useTajweedSurah, type TajweedSegment } from "@/lib/tajweed"
+import { parseTajweed, TajweedWordsContext, tajweedColor, useTajweedPage, useTajweedSurah, type TajweedSegment } from "@/lib/tajweed"
 import QuranGoalSheet from "@/app/components/QuranGoalSheet"
 import { goalLabel, markGoalReadUpTo, markPagesRead, recordGoalSpot } from "@/lib/quranGoals"
 import { showGoalDone } from "@/lib/goalCelebration"
@@ -363,7 +363,10 @@ function MushafPageContent({
   topInset = 0,
   bottomInset = 0,
   onSpot,
+  tajweed = false,
 }: {
+  /** Tajweed colours on (Aa → Tajweed): words are coloured by rule. */
+  tajweed?: boolean
   /** Current page only: the ayah being read, and the last ayah on screen ("surah:ayah"). */
   onSpot?: (verseKey: string, lastSeenKey: string | null) => void
   design?: PageDesign
@@ -519,7 +522,18 @@ function MushafPageContent({
     }
   }, [needsQpcText, hasQpcText, pageData, pageNumber])
 
-  const pageFont = needsQpcText && !hasQpcText ? UTHMANI_MUSHAF_FONT : mushafFont
+  // Tajweed colours: the Tajweed text is in the standard Uthmani spelling, so the Madinah (KFGQPC)
+  // font is swapped for Amiri Quran while they are on (same as Read mode).
+  const tajweedPage = useTajweedPage(pageNumber, tajweed)
+  const tajweedValue = useMemo(
+    () => (tajweedPage.words ? { words: tajweedPage.words, dark: pal.dark } : null),
+    [tajweedPage.words, pal.dark],
+  )
+  const pageFont = tajweedValue
+    ? verseModeFont(mushafFont)
+    : needsQpcText && !hasQpcText
+      ? UTHMANI_MUSHAF_FONT
+      : mushafFont
   const flowBlocks = isUsableMushafPage(pageData) ? buildMushafBlocks(pageData.verses) : []
   const paragraphCount = flowBlocks.filter(block => block.type === "paragraph").length
   const focusKey = focus ? `${focus.id}:${focus.page}:${focus.surah}:${focus.ayah}` : ""
@@ -649,23 +663,25 @@ function MushafPageContent({
   }
 
   const flow = (size: number, hideBanner = false) => (
-    <MushafTextFlow
-      blocks={flowBlocks}
-      fontsLoaded={fontsLoaded}
-      surahNames={surahNames}
-      fontSize={size}
-      mushafFont={pageFont}
-      hideBanner={hideBanner}
-      headerSurah={focus && toHeader ? focus.surah : undefined}
-      headerHighlighted={highlighted && toHeader}
-      headerRef={toHeader ? anchorRef : undefined}
-      verseKey={verseKey}
-      verseHighlighted={highlighted && !toHeader}
-      verseAnchorRef={verseKey ? anchorRef : undefined}
-      onParagraphSettled={onParagraphSettled}
-      onAnchorLayout={() => alignRef.current()}
-      onVersePress={onVersePress}
-    />
+    <TajweedWordsContext.Provider value={tajweedValue}>
+      <MushafTextFlow
+        blocks={flowBlocks}
+        fontsLoaded={fontsLoaded}
+        surahNames={surahNames}
+        fontSize={size}
+        mushafFont={pageFont}
+        hideBanner={hideBanner}
+        headerSurah={focus && toHeader ? focus.surah : undefined}
+        headerHighlighted={highlighted && toHeader}
+        headerRef={toHeader ? anchorRef : undefined}
+        verseKey={verseKey}
+        verseHighlighted={highlighted && !toHeader}
+        verseAnchorRef={verseKey ? anchorRef : undefined}
+        onParagraphSettled={onParagraphSettled}
+        onAnchorLayout={() => alignRef.current()}
+        onVersePress={onVersePress}
+      />
+    </TajweedWordsContext.Provider>
   )
 
   // The page text scrolls inside the frame when a large text size does not fit.
@@ -823,6 +839,7 @@ function MushafView({
   onListen,
   onOpenInfo,
   turnMode,
+  tajweed = false,
   audio,
   onToggleAudio,
   onStopAudio,
@@ -831,6 +848,8 @@ function MushafView({
   /** The ayah being read on the current page, and the last ayah on screen */
   onSpot?: (page: number, surah: number, ayah: number, seen: { surah: number; ayah: number } | null) => void
   turnMode: PageTurn
+  /** Tajweed colours on the Mushaf pages (Aa → Tajweed) */
+  tajweed?: boolean
   /** Recitation playing or paused (shown in the menu instead of the page slider). */
   audio: MenuAudio | null
   onToggleAudio: () => void
@@ -1009,6 +1028,7 @@ function MushafView({
       pageNumber={item}
       design={design}
       pal={pal}
+      tajweed={tajweed}
       topInset={insets.top}
       bottomInset={insets.bottom}
       fontsLoaded={fontsLoaded}
@@ -2257,6 +2277,7 @@ const fetchWithRetry = async (url: string, retries = 3): Promise<Response> => {
         design={reader.prefs.design}
         pal={reader.palette}
         turnMode={reader.prefs.turn}
+        tajweed={reader.prefs.tajweed}
         onSpot={(page, s2, a2, seen) => {
           setMushafSpot(prev => (prev && prev.page === page && prev.surah === s2 && prev.ayah === a2 ? prev : { page, surah: s2, ayah: a2 }))
           if (seen) noteVerseSeen(seen.surah, seen.ayah)
@@ -2607,13 +2628,11 @@ const fetchWithRetry = async (url: string, retries = 3): Promise<Response> => {
   />
   <MushafSettingsDrawer visible={settingsOpen} onClose={closeSettings}>
     <MushafThemeSection theme={reader.prefs.theme} onSelect={reader.setTheme} />
-    {viewMode === "verses" ? (
-      <TajweedSection
-        on={reader.prefs.tajweed}
-        status={tajweed.status}
-        onToggle={() => reader.setTajweed(!reader.prefs.tajweed)}
-      />
-    ) : null}
+    <TajweedSection
+      on={reader.prefs.tajweed}
+      status={viewMode === "verses" ? tajweed.status : "ready"}
+      onToggle={() => reader.setTajweed(!reader.prefs.tajweed)}
+    />
     {viewMode === "mushaf" ? (
       <>
         <MushafPageDesignSection design={reader.prefs.design} onSelect={reader.setDesign} />

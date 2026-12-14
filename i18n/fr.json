@@ -2981,7 +2981,7 @@
   "tajweedToggle": "Couleurs du tajwid",
   "tajweedLoading": "Téléchargement du texte tajwid de cette sourate…",
   "tajweedOffline": "Impossible de télécharger le texte tajwid. Connectez-vous à Internet et rouvrez la sourate.",
-  "tajweedHint": "Colore les règles du tajwid dans les versets (mode lecture).",
+  "tajweedHint": "Colore les règles du tajwid dans le texte du Coran. Pendant ce temps, la police de Médine s'affiche en Amiri Quran (même style).",
   "tajweed_madd": "Madd (allongement)",
   "tajweed_madd_hint": "Du bleu clair au bleu foncé : 2, 4–5 ou 6 temps",
   "tajweed_ghunnah": "Ghunna",
@@ -2995,5 +2995,11 @@
   "tajweed_qalqalah": "Qalqala",
   "tajweed_qalqalah_hint": "Écho / rebond sur la lettre",
   "tajweed_silent": "Lettres muettes",
-  "tajweed_silent_hint": "Écrites mais non prononcées"
+  "tajweed_silent_hint": "Écrites mais non prononcées",
+  "agSoonTitle": "Des agences de {{country}} arrivent bientôt",
+  "agSoonBody": "Nous invitons des agences Omra et Hajj de confiance de {{country}}. Touchez « Me prévenir » et nous vous avertirons dès qu'une agence sera vérifiée.",
+  "agSoonNotify": "Me prévenir",
+  "agSoonWaiting": "Nous vous préviendrons, in shaa Allah",
+  "agSoonNotYour": "Votre pays",
+  "agSoonMeanwhile": "En attendant, ces agences vérifiées accompagnent des pèlerins de nombreux pays :"
 }

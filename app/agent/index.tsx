@@ -1,4 +1,6 @@
-import { localizeCountryName } from "@/lib/countries"
+import { COUNTRY_DIALS, countryName, localizeCountryName } from "@/lib/countries"
+import SelectDropdown from "@/app/components/SelectDropdown"
+import { guessUserCountry, isOnAgencyWaitlist, joinAgencyWaitlist, pickCountry, sameCountry, type UserCountry } from "@/lib/userCountry"
 // Find an Agent: verified, paid agencies from the website's Agent Zone (active_agents view).
 // Featured agencies are shown first with a gold badge; verified ones get a blue ✓.
 import { AnimatedHeroIcon } from "@/components/AnimatedHeroIcon"
@@ -11,7 +13,7 @@ import { useLocalSearchParams, useRouter } from "expo-router"
 import { StatusBar } from "expo-status-bar"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { ActivityIndicator, FlatList, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native"
+import { ActivityIndicator, Alert, FlatList, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native"
 import TouchableOpacity from "@/app/components/AppPressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
@@ -20,6 +22,11 @@ const GOLD = "#C9A84C"
 const BLUE = "#1D9BF0"
 
 /** Featured first, then verified, then A–Z. */
+/** 🇳🇬 from "NG" */
+function flagOf(code: string) {
+  return code.length === 2 ? String.fromCodePoint(...[...code.toUpperCase()].map(c => 127397 + c.charCodeAt(0))) : "🌍"
+}
+
 function sortAgents(list: PublicAgent[]) {
   return [...list].sort((a, b) => {
     if (a.plan !== b.plan) return a.plan === "featured" ? -1 : 1
@@ -40,7 +47,23 @@ export default function FindAgentScreen() {
   const [refreshing, setRefreshing] = useState(false)
   const [failed, setFailed] = useState(false)
   const [search, setSearch] = useState("")
-  const [country, setCountry] = useState<string>(params.country ? String(params.country) : "")
+  const [chosenCountry, setChosenCountry] = useState<string | null>(params.country ? String(params.country) : null)
+  // The user's own country (phone number, nationality or phone region), and "Notify me".
+  const [myCountry, setMyCountry] = useState<UserCountry | null>(null)
+  const [waiting, setWaiting] = useState(false)
+  const [notifyBusy, setNotifyBusy] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    void guessUserCountry().then(found => {
+      if (!active || !found) return
+      setMyCountry(found)
+      void isOnAgencyWaitlist(found.name).then(on => active && setWaiting(on)).catch(() => {})
+    })
+    return () => {
+      active = false
+    }
+  }, [])
 
   const load = useCallback(async () => {
     try {
@@ -69,6 +92,68 @@ export default function FindAgentScreen() {
     }
     return [...set.values()].sort((a, b) => a.localeCompare(b))
   }, [agents])
+
+  // Agencies from the user's country exist: the list opens filtered to that country,
+  // until the user picks another chip ("All" included).
+  const myMatch = myCountry ? agents.find(a => sameCountry(a.country, myCountry.name)) : undefined
+  const myCountryHasAgencies = Boolean(myMatch)
+  const country = chosenCountry ?? myMatch?.country?.trim() ?? ""
+  const setCountry = (name: string) => setChosenCountry(name)
+
+  const notifyMe = async () => {
+    if (!myCountry || notifyBusy) return
+    setNotifyBusy(true)
+    try {
+      await joinAgencyWaitlist(myCountry.name)
+      setWaiting(true)
+    } catch {
+      Alert.alert(t("somethingWentWrong"))
+    } finally {
+      setNotifyBusy(false)
+    }
+  }
+
+  // No agency from the user's country yet: say so, offer "Notify me", and show everyone else.
+  const comingSoon =
+    myCountry && !myCountryHasAgencies && !loading && !failed ? (
+      <View style={[styles.soonCard, { backgroundColor: theme.card, borderColor: GOLD }]}>
+        <Text style={styles.soonFlag}>{flagOf(myCountry.code)}</Text>
+        <Text style={[styles.soonTitle, { color: theme.text }]}>
+          {t("agSoonTitle", { country: countryName(myCountry.code, i18n.language) })}
+        </Text>
+        <Text style={[styles.soonBody, { color: theme.textSecondary }]}>
+          {t("agSoonBody", { country: countryName(myCountry.code, i18n.language) })}
+        </Text>
+        {waiting ? (
+          <View style={styles.soonDone}>
+            <Ionicons name="checkmark-circle" size={18} color={GOLD} />
+            <Text style={[styles.soonDoneText, { color: theme.text }]}>{t("agSoonWaiting")}</Text>
+          </View>
+        ) : (
+          <TouchableOpacity style={styles.soonBtn} onPress={() => void notifyMe()} disabled={notifyBusy}>
+            {notifyBusy ? <ActivityIndicator color={NAVY} /> : <Ionicons name="notifications-outline" size={17} color={NAVY} />}
+            <Text style={styles.soonBtnText}>{t("agSoonNotify")}</Text>
+          </TouchableOpacity>
+        )}
+        <View style={{ alignSelf: "stretch", marginTop: 10 }}>
+          <SelectDropdown
+            label={t("agSoonNotYour")}
+            value={myCountry.code}
+            options={COUNTRY_DIALS.map(c => ({ id: c.code, label: `${flagOf(c.code)}  ${countryName(c.code, i18n.language)}` }))}
+            onChange={code => {
+              const c = COUNTRY_DIALS.find(x => x.code === code)
+              if (!c) return
+              void pickCountry(c.code)
+              setMyCountry({ code: c.code, name: c.name, source: "picked" })
+              setWaiting(false)
+              void isOnAgencyWaitlist(c.name).then(setWaiting).catch(() => {})
+              setChosenCountry(null) // follow the newly picked country
+            }}
+          />
+        </View>
+        {agents.length ? <Text style={[styles.soonMeanwhile, { color: theme.textSecondary }]}>{t("agSoonMeanwhile")}</Text> : null}
+      </View>
+    ) : null
 
   const shown = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -220,11 +305,14 @@ export default function FindAgentScreen() {
           contentContainerStyle={[styles.list, shown.length === 0 && { flexGrow: 1 }]}
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load() }} tintColor={GOLD} />}
           ListHeaderComponent={
-            shown.length ? (
-              <Text style={[styles.count, { color: theme.textSecondary }]}>
-                {t("agentsCount", { count: shown.length })}
-              </Text>
-            ) : null
+            <>
+              {comingSoon}
+              {shown.length ? (
+                <Text style={[styles.count, { color: theme.textSecondary }]}>
+                  {t("agentsCount", { count: shown.length })}
+                </Text>
+              ) : null}
+            </>
           }
           ListEmptyComponent={
             <View style={styles.empty}>
@@ -274,6 +362,15 @@ const styles = StyleSheet.create({
   featuredText: { fontSize: 10, color: NAVY, fontWeight: "700" },
   verifiedBadge: { flexDirection: "row", alignItems: "center", gap: 3, backgroundColor: "rgba(29,155,240,0.12)", borderRadius: 6, paddingHorizontal: 8, paddingVertical: 2 },
   verifiedText: { fontSize: 10, color: BLUE, fontWeight: "700" },
+  soonCard: { borderWidth: 1.2, borderRadius: 18, padding: 16, alignItems: "center", marginBottom: 6 },
+  soonFlag: { fontSize: 34, marginBottom: 6 },
+  soonTitle: { fontSize: 17, fontWeight: "800", textAlign: "center" },
+  soonBody: { fontSize: 13.5, lineHeight: 19, textAlign: "center", marginTop: 6 },
+  soonBtn: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: GOLD, borderRadius: 22, paddingVertical: 11, paddingHorizontal: 22, marginTop: 14 },
+  soonBtnText: { color: NAVY, fontWeight: "800", fontSize: 14.5 },
+  soonDone: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 14 },
+  soonDoneText: { fontSize: 14, fontWeight: "700" },
+  soonMeanwhile: { fontSize: 12.5, marginTop: 12, textAlign: "center" },
   empty: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 32 },
   emptyTitle: { fontSize: 18, fontWeight: "bold", textAlign: "center" },
   emptyText: { fontSize: 14, textAlign: "center" },

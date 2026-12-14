@@ -13,6 +13,7 @@ import {
   type MushafFontConfig,
 } from "../../lib/mushafFonts"
 import { packMushafPieces, type MushafBlock, type MushafLinePiece } from "../../lib/mushafLines"
+import { baseLetters, TajweedWordsContext, tajweedColor } from "../../lib/tajweed"
 
 type ParagraphBlock = Extract<MushafBlock, { type: "paragraph" }>
 
@@ -80,6 +81,8 @@ export default function MushafFittedLine({
   const pal = useMushafPalette()
   // Lines tell the page where they are (for "where am I in this page").
   const lineRegistry = useContext(MushafLineContext)
+  // Tajweed colours on: this page's words as coloured pieces (see lib/tajweed.ts).
+  const tajweed = useContext(TajweedWordsContext)
   const lineViews = useRef(new Map<string, View | null>())
   const { fontSize: wordSize, lineHeight } = mushafFontMetrics(mushafFont, fontSize)
   const gap = Math.max(4, Math.round(fontSize * 0.16))
@@ -138,6 +141,27 @@ export default function MushafFittedLine({
     })
   }
 
+  /**
+   * The word with its Tajweed colours, or null (Tajweed off, or this word doesn't match the
+   * Tajweed text letter for letter: then the normal word is shown, never a wrong one).
+   */
+  const tajweedWord = (piece: Extract<MushafLinePiece, { type: "word" }>) => {
+    if (!tajweed) return null
+    const dash = piece.key.lastIndexOf("-")
+    const verseKey = piece.key.slice(0, dash)
+    const position = Number(piece.key.slice(dash + 1))
+    const segs = tajweed.words.get(verseKey)?.[position - 1]
+    if (!segs) return null
+    if (baseLetters(segs.map(s => s.text).join("")) !== baseLetters(piece.text)) return null
+    return segs.map((seg, i) =>
+      seg.rule ? (
+        <Text key={i} style={{ color: tajweedColor(seg.rule, tajweed.dark) }}>{seg.text}</Text>
+      ) : (
+        seg.text
+      ),
+    )
+  }
+
   const renderPiece = (piece: MushafLinePiece, measure: boolean) => {
     if (piece.type === "word") {
       return (
@@ -150,7 +174,7 @@ export default function MushafFittedLine({
               : undefined
           }
         >
-          {mushafWordText(mushafFont, piece)}
+          {tajweedWord(piece) ?? mushafWordText(mushafFont, piece)}
         </Text>
       )
     }
