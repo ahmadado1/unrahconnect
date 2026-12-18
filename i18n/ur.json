@@ -2996,5 +2996,11 @@
   "agSoonNotify": "مجھے مطلع کریں",
   "agSoonWaiting": "ہم آپ کو مطلع کریں گے، ان شاء اللہ",
   "agSoonNotYour": "آپ کا ملک",
-  "agSoonMeanwhile": "تب تک یہ تصدیق شدہ ایجنسیاں کئی ممالک کے زائرین کی خدمت کرتی ہیں:"
+  "agSoonMeanwhile": "تب تک یہ تصدیق شدہ ایجنسیاں کئی ممالک کے زائرین کی خدمت کرتی ہیں:",
+  "pw_save": "{{pct}}% بچت",
+  "pw_fromPerMonth": "صرف {{price}} ماہانہ سے",
+  "pw_onlyPerMonth": "صرف {{price}} ماہانہ",
+  "pw_flexible": "آسان، جب چاہیں منسوخ کریں",
+  "pw_ctaYearly": "سالانہ لیں · {{pct}}% بچت",
+  "pw_cancelAnytime": "جب چاہیں منسوخ کریں۔ کوئی چھپی فیس نہیں۔"
 }

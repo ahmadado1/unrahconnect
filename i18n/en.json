@@ -2998,5 +2998,11 @@
   "agSoonNotify": "Notify me",
   "agSoonWaiting": "We'll notify you, in shaa Allah",
   "agSoonNotYour": "Your country",
-  "agSoonMeanwhile": "Meanwhile, these verified agencies serve pilgrims from many countries:"
+  "agSoonMeanwhile": "Meanwhile, these verified agencies serve pilgrims from many countries:",
+  "pw_save": "Save {{pct}}%",
+  "pw_fromPerMonth": "From just {{price}} a month",
+  "pw_onlyPerMonth": "Only {{price}} a month",
+  "pw_flexible": "Flexible, cancel anytime",
+  "pw_ctaYearly": "Get Yearly · Save {{pct}}%",
+  "pw_cancelAnytime": "Cancel anytime. No hidden fees."
 }

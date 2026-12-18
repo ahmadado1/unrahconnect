@@ -3001,5 +3001,11 @@
   "agSoonNotify": "Me prévenir",
   "agSoonWaiting": "Nous vous préviendrons, in shaa Allah",
   "agSoonNotYour": "Votre pays",
-  "agSoonMeanwhile": "En attendant, ces agences vérifiées accompagnent des pèlerins de nombreux pays :"
+  "agSoonMeanwhile": "En attendant, ces agences vérifiées accompagnent des pèlerins de nombreux pays :",
+  "pw_save": "-{{pct}} %",
+  "pw_fromPerMonth": "À partir de {{price}} par mois",
+  "pw_onlyPerMonth": "Seulement {{price}} par mois",
+  "pw_flexible": "Flexible, sans engagement",
+  "pw_ctaYearly": "Choisir l'annuel · -{{pct}} %",
+  "pw_cancelAnytime": "Annulable à tout moment. Aucuns frais cachés."
 }

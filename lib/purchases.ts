@@ -141,6 +141,9 @@ export type PlanOption = {
   price: string
   /** Price per month for the yearly plan (to show the saving) */
   perMonth?: string
+  /** The same price as a number and its currency (e.g. 9.99, "USD"), to work out the yearly saving */
+  amount: number
+  currency: string
 }
 
 /** Why the plans could not load (shown small on the Premium screen, to find the problem). */
@@ -163,11 +166,12 @@ export async function loadPlans(): Promise<PlanOption[]> {
     }
     const plans: PlanOption[] = []
     if (current.monthly) {
-      plans.push({ id: "monthly", pkg: current.monthly, price: current.monthly.product.priceString })
+      const p = current.monthly.product
+      plans.push({ id: "monthly", pkg: current.monthly, price: p.priceString, amount: p.price, currency: p.currencyCode })
     }
     if (current.annual) {
       const p = current.annual.product
-      plans.push({ id: "yearly", pkg: current.annual, price: p.priceString, perMonth: p.pricePerMonthString ?? undefined })
+      plans.push({ id: "yearly", pkg: current.annual, price: p.priceString, perMonth: p.pricePerMonthString ?? undefined, amount: p.price, currency: p.currencyCode })
     }
     if (!plans.length) lastPlansProblem = `offering "${current.identifier}" has no monthly / annual package`
     return plans

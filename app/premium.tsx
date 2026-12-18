@@ -35,6 +35,27 @@ const FEATURES: { icon: keyof typeof Ionicons.glyphMap; key: string }[] = [
   { icon: "phone-portrait", key: "pw_f10" },
 ]
 
+/**
+ * How much cheaper Yearly is than paying Monthly for 12 months, worked out from the store's
+ * real local prices (so it is always true in every country). Also "12 × monthly" written as a
+ * price, to show crossed out. null when there is no real saving.
+ */
+function yearlyDeal(plans: PlanOption[] | null) {
+  const m = plans?.find(p => p.id === "monthly")
+  const y = plans?.find(p => p.id === "yearly")
+  if (!m || !y || !m.amount || !y.amount || m.currency !== y.currency) return null
+  const full = m.amount * 12
+  const pct = Math.round((1 - y.amount / full) * 100)
+  if (pct < 5) return null
+  let fullText = ""
+  try {
+    fullText = new Intl.NumberFormat(undefined, { style: "currency", currency: m.currency }).format(full)
+  } catch {
+    fullText = ""
+  }
+  return { pct, fullText }
+}
+
 /** Agency accounts never see Premium (offers, prices): straight to their agency dashboard. */
 export default function PremiumRoute() {
   const { agency } = usePremium()
@@ -77,6 +98,10 @@ function PremiumScreen() {
   }, [])
 
   const plan = plans?.find(p => p.id === chosen)
+  const deal = yearlyDeal(plans)
+  const yearlyPlan = plans?.find(p => p.id === "yearly")
+  // Yearly first (the best deal), then Monthly.
+  const ordered = plans ? [...plans].sort((a, b) => (a.id === "yearly" ? -1 : b.id === "yearly" ? 1 : 0)) : []
 
   const subscribe = async () => {
     if (!plan) return
@@ -133,6 +158,12 @@ function PremiumScreen() {
           </View>
           <Text style={styles.title}>{t("pw_title")}</Text>
           <Text style={styles.subtitle}>{t("pw_sub")}</Text>
+          {!premium.isPremium && yearlyPlan?.perMonth ? (
+            <View style={styles.fromPill}>
+              <Ionicons name="pricetag" size={13} color={NAVY} />
+              <Text style={styles.fromText}>{t("pw_fromPerMonth", { price: yearlyPlan.perMonth })}</Text>
+            </View>
+          ) : null}
         </LinearGradient>
 
         {/* What you get */}
@@ -185,38 +216,93 @@ function PremiumScreen() {
           </View>
         ) : (
           <>
-            {/* Plans */}
+            {/* Plans: Yearly (the deal) on top, Monthly under it */}
             <View style={styles.plans}>
-              {plans.map(p => {
+              {ordered.map(p => {
                 const on = p.id === chosen
+                const yearly = p.id === "yearly"
+                const body = (
+                  <>
+                    <Ionicons name={on ? "radio-button-on" : "radio-button-off"} size={22} color={on ? GOLD : theme.textSecondary} />
+                    <View style={styles.planMid}>
+                      <Text style={[styles.planName, { color: theme.text }]}>{yearly ? t("pw_yearly") : t("pw_monthly")}</Text>
+                      <Text style={[styles.planPer, { color: theme.textSecondary }]}>
+                        {yearly ? (p.perMonth ? t("pw_onlyPerMonth", { price: p.perMonth }) : t("pw_perYear")) : t("pw_flexible")}
+                      </Text>
+                    </View>
+                    <View style={styles.planRight}>
+                      {yearly && deal?.fullText ? <Text style={[styles.strike, { color: theme.textSecondary }]}>{deal.fullText}</Text> : null}
+                      {/* Long local prices (e.g. "EGP 1,349.99") shrink to fit instead of being cut off. */}
+                      <Text style={styles.planPrice} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
+                        {p.price}
+                      </Text>
+                      <Text style={[styles.planUnit, { color: theme.textSecondary }]}>{yearly ? t("pw_perYear") : t("pw_perMonthOnly")}</Text>
+                    </View>
+                  </>
+                )
                 return (
                   <TouchableOpacity
                     key={p.id}
                     onPress={() => setChosen(p.id)}
-                    style={[styles.plan, { backgroundColor: theme.card, borderColor: on ? GOLD : theme.border }, on && styles.planOn]}
+                    activeOpacity={0.9}
                     accessibilityRole="radio"
                     accessibilityState={{ selected: on }}
+                    style={[styles.planWrap, on && styles.planOn]}
                   >
-                    {p.id === "yearly" ? (
-                      <Text style={styles.best}>{t("pw_bestValue")}</Text>
+                    {yearly ? (
+                      // Gold gradient frame around the Yearly card
+                      <LinearGradient
+                        colors={on ? ["#F3D98B", GOLD, "#9C7A2E"] : [theme.border, theme.border]}
+                        start={{ x: 0, y: 0 }}
+                        end={{ x: 1, y: 1 }}
+                        style={styles.planFrame}
+                      >
+                        <View style={[styles.plan, { backgroundColor: theme.card }]}>
+                          <LinearGradient
+                            colors={["rgba(201,168,76,0.22)", "rgba(201,168,76,0.04)"]}
+                            start={{ x: 0, y: 0 }}
+                            end={{ x: 1, y: 1 }}
+                            style={StyleSheet.absoluteFill}
+                          />
+                          {body}
+                        </View>
+                      </LinearGradient>
+                    ) : (
+                      <View style={[styles.planFrame, { backgroundColor: on ? GOLD : theme.border }]}>
+                        <View style={[styles.plan, { backgroundColor: theme.card }]}>{body}</View>
+                      </View>
+                    )}
+                    {yearly ? (
+                      <View style={styles.badges}>
+                        <Text style={styles.best}>★ {t("pw_bestValue")}</Text>
+                        {deal ? <Text style={styles.save}>{t("pw_save", { pct: deal.pct })}</Text> : null}
+                      </View>
                     ) : null}
-                    <Text style={[styles.planName, { color: theme.text }]}>{p.id === "yearly" ? t("pw_yearly") : t("pw_monthly")}</Text>
-                    {/* Long local prices (e.g. "EGP 1,349.99") shrink to fit on one line instead of being cut off. */}
-                    <Text style={styles.planPrice} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6}>
-                      {p.price}
-                    </Text>
-                    <Text style={[styles.planPer, { color: theme.textSecondary }]}>
-                      {p.id === "yearly" ? (p.perMonth ? t("pw_perMonth", { price: p.perMonth }) : t("pw_perYear")) : t("pw_perMonthOnly")}
-                    </Text>
-                    <Ionicons name={on ? "radio-button-on" : "radio-button-off"} size={20} color={on ? GOLD : theme.textSecondary} style={styles.radio} />
                   </TouchableOpacity>
                 )
               })}
             </View>
 
-            <TouchableOpacity style={styles.buyBtn} onPress={subscribe} disabled={busy !== null || !plan}>
-              {busy === "buy" ? <ActivityIndicator color={NAVY} /> : <Text style={styles.buyText}>{t("pw_subscribe")}</Text>}
+            <TouchableOpacity style={styles.buyBtn} onPress={subscribe} disabled={busy !== null || !plan} activeOpacity={0.9}>
+              <LinearGradient colors={["#F3D98B", GOLD, "#B08A35"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.buyInner}>
+                {busy === "buy" ? (
+                  <ActivityIndicator color={NAVY} />
+                ) : (
+                  <>
+                    <Text style={styles.buyText}>{chosen === "yearly" && deal ? t("pw_ctaYearly", { pct: deal.pct }) : t("pw_subscribe")}</Text>
+                    {plan ? (
+                      <Text style={styles.buySub}>
+                        {plan.price} {plan.id === "yearly" ? t("pw_perYear") : t("pw_perMonthOnly")}
+                      </Text>
+                    ) : null}
+                  </>
+                )}
+              </LinearGradient>
             </TouchableOpacity>
+            <View style={styles.trust}>
+              <Ionicons name="shield-checkmark" size={14} color="#2F855A" />
+              <Text style={[styles.trustText, { color: theme.textSecondary }]}>{t("pw_cancelAnytime")}</Text>
+            </View>
           </>
         )}
 
@@ -257,16 +343,29 @@ const styles = StyleSheet.create({
   muted: { fontSize: 14, textAlign: "center", lineHeight: 20 },
   unavailable: { marginHorizontal: 24, marginTop: 20, gap: 10, alignItems: "center" },
   problem: { fontSize: 11, textAlign: "center", opacity: 0.7 },
-  plans: { flexDirection: "row", gap: 12, marginHorizontal: 16, marginTop: 18 },
-  plan: { flex: 1, borderRadius: 20, borderWidth: 2, padding: 16, paddingTop: 24 },
-  planOn: { backgroundColor: "rgba(201,168,76,0.12)", shadowColor: GOLD, shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 4 }, elevation: 6 },
-  best: { position: "absolute", top: -11, left: 12, backgroundColor: GOLD, color: NAVY, fontSize: 11, fontWeight: "800", paddingHorizontal: 10, paddingVertical: 3, borderRadius: 999, overflow: "hidden" },
-  planName: { fontSize: 15, fontWeight: "800" },
-  planPrice: { color: GOLD, fontSize: 24, fontWeight: "900", marginTop: 6 },
-  planPer: { fontSize: 12, marginTop: 2 },
-  radio: { position: "absolute", top: 12, right: 12 },
-  buyBtn: { marginHorizontal: 16, marginTop: 20, backgroundColor: GOLD, borderRadius: 18, paddingVertical: 18, alignItems: "center", shadowColor: GOLD, shadowOpacity: 0.45, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
+  fromPill: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: GOLD, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6, marginTop: 14 },
+  fromText: { color: NAVY, fontSize: 13, fontWeight: "800" },
+  plans: { gap: 16, marginHorizontal: 16, marginTop: 26 },
+  planWrap: { borderRadius: 20 },
+  planOn: { shadowColor: GOLD, shadowOpacity: 0.45, shadowRadius: 14, shadowOffset: { width: 0, height: 4 }, elevation: 8 },
+  planFrame: { borderRadius: 20, padding: 2 },
+  plan: { borderRadius: 18, paddingHorizontal: 16, paddingVertical: 18, flexDirection: "row", alignItems: "center", gap: 12, overflow: "hidden" },
+  planMid: { flex: 1 },
+  planRight: { alignItems: "flex-end", maxWidth: "45%" },
+  badges: { position: "absolute", top: -12, left: 16, flexDirection: "row", gap: 6 },
+  best: { backgroundColor: NAVY, color: GOLD, fontSize: 11, fontWeight: "800", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: "hidden", borderWidth: 1, borderColor: GOLD },
+  save: { backgroundColor: "#2F855A", color: "#fff", fontSize: 11, fontWeight: "900", paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: "hidden" },
+  planName: { fontSize: 17, fontWeight: "900" },
+  planPer: { fontSize: 13, marginTop: 3, fontWeight: "600" },
+  strike: { fontSize: 12, textDecorationLine: "line-through" },
+  planPrice: { color: GOLD, fontSize: 22, fontWeight: "900" },
+  planUnit: { fontSize: 11 },
+  buyBtn: { marginHorizontal: 16, marginTop: 22, borderRadius: 18, shadowColor: GOLD, shadowOpacity: 0.5, shadowRadius: 16, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
+  buyInner: { borderRadius: 18, paddingVertical: 14, alignItems: "center", minHeight: 62, justifyContent: "center" },
   buyText: { color: NAVY, fontSize: 18, fontWeight: "900", letterSpacing: 0.3 },
+  buySub: { color: NAVY, fontSize: 12, fontWeight: "700", opacity: 0.8, marginTop: 2 },
+  trust: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, marginTop: 10 },
+  trustText: { fontSize: 12, fontWeight: "600" },
   secondaryBtn: { borderWidth: 1.2, borderColor: GOLD, borderRadius: 999, paddingHorizontal: 18, paddingVertical: 8, marginTop: 4 },
   secondaryText: { color: GOLD, fontWeight: "800" },
   linkBtn: { alignItems: "center", marginTop: 16, minHeight: 24 },

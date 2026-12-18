@@ -2996,5 +2996,11 @@
   "agSoonNotify": "Bana haber ver",
   "agSoonWaiting": "Size haber vereceğiz, inşallah",
   "agSoonNotYour": "Ülkeniz",
-  "agSoonMeanwhile": "Bu arada, bu doğrulanmış acenteler birçok ülkeden hacılara hizmet veriyor:"
+  "agSoonMeanwhile": "Bu arada, bu doğrulanmış acenteler birçok ülkeden hacılara hizmet veriyor:",
+  "pw_save": "%{{pct}} tasarruf",
+  "pw_fromPerMonth": "Aylık sadece {{price}}'dan başlayan",
+  "pw_onlyPerMonth": "Aylık sadece {{price}}",
+  "pw_flexible": "Esnek, istediğin zaman iptal et",
+  "pw_ctaYearly": "Yıllık al · %{{pct}} tasarruf",
+  "pw_cancelAnytime": "İstediğin zaman iptal et. Gizli ücret yok."
 }

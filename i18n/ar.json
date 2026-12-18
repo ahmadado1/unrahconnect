@@ -3020,5 +3020,11 @@
   "agSoonNotify": "أبلغني",
   "agSoonWaiting": "سنخبرك إن شاء الله",
   "agSoonNotYour": "بلدك",
-  "agSoonMeanwhile": "في الأثناء، تخدم هذه الوكالات الموثقة حجاجًا من بلدان كثيرة:"
+  "agSoonMeanwhile": "في الأثناء، تخدم هذه الوكالات الموثقة حجاجًا من بلدان كثيرة:",
+  "pw_save": "وفّر {{pct}}٪",
+  "pw_fromPerMonth": "ابتداءً من {{price}} شهريًا فقط",
+  "pw_onlyPerMonth": "فقط {{price}} شهريًا",
+  "pw_flexible": "مرن، ألغِ في أي وقت",
+  "pw_ctaYearly": "اشترك سنويًا · وفّر {{pct}}٪",
+  "pw_cancelAnytime": "يمكنك الإلغاء في أي وقت. بلا رسوم مخفية."
 }
