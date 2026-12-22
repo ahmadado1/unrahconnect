@@ -263,6 +263,8 @@ export default function SettingsScreen() {
               : `Update: ${Updates.updateId.slice(0, 8)} · ${Updates.createdAt ? Updates.createdAt.toLocaleString() : ""}`}
           </Text>
           <Text style={styles.versionSub}>{t("madeInEgypt")}</Text>
+          {/* Small thank-you line (also the visible change used to test the "update ready" box) */}
+          <Text style={[styles.versionSub, { color: theme.textSecondary }]}>{t("set_thanks")}</Text>
         </View>
 
         <View style={{ height: 60 }} />
