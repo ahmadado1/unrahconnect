@@ -3004,5 +3004,8 @@
   "pw_onlyPerMonth": "Only {{price}} a month",
   "pw_flexible": "Flexible, cancel anytime",
   "pw_ctaYearly": "Get Yearly · Save {{pct}}%",
-  "pw_cancelAnytime": "Cancel anytime. No hidden fees."
+  "pw_cancelAnytime": "Cancel anytime. No hidden fees.",
+  "hm_quizFree": "Free for everyone",
+  "dq_freeTitle": "The Daily Quiz is free for everyone",
+  "dq_loginToPlay": "Log in or create a free account to play, save your score and keep your streak."
 }

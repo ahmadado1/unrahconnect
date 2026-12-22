@@ -1,6 +1,7 @@
 // Home screen cards (everything under the prayer card).
 // One style for all of them: small gold label, one bold line, one clear action, one useful detail.
 // Works in light mode (white cards on cream) and dark mode (blue-grey cards on deep navy).
+import { useQuizFree } from "@/lib/quizAccess"
 import TouchableOpacity from "@/app/components/AppPressable"
 import { useTheme } from "@/context/themeContext"
 import { doneThisWeek, loadMyResults, localDay, quizStats, topicFor, WEEK_TOPICS, type QuizResult } from "@/lib/dailyQuiz"
@@ -441,8 +442,11 @@ export function HomeCalendarCard() {
 
 // ─── Daily quiz (Premium) ────────────────────────────────────────────────────
 
-export function HomeQuizCard({ isPremium }: { isPremium: boolean }) {
+export function HomeQuizCard({ isPremium: hasPremium }: { isPremium: boolean }) {
   const router = useRouter()
+  // While the quiz is free for everyone, treat everyone as able to play (lib/quizAccess).
+  const free = useQuizFree() && !hasPremium
+  const isPremium = hasPremium || free
   const { t } = useTranslation()
   const p = usePalette()
   const [results, setResults] = useState<QuizResult[]>([])
@@ -476,7 +480,7 @@ export function HomeQuizCard({ isPremium }: { isPremium: boolean }) {
       emoji="📝"
       onPress={open}
       glow={doneToday || (!topic && !catchUp) ? "still" : "breathe"}
-      right={isPremium ? (stats.streak > 0 ? <Chip text={`🔥 ${t("hm_quizStreak", { count: stats.streak })}`} /> : null) : <Chip text="★ Premium" />}
+      right={free && stats.streak === 0 ? <Chip text={`🎁 ${t("hm_quizFree")}`} /> : isPremium ? (stats.streak > 0 ? <Chip text={`🔥 ${t("hm_quizStreak", { count: stats.streak })}`} /> : null) : <Chip text="★ Premium" />}
     >
       <Text style={[s.title, { color: p.theme.text }]}>{title}</Text>
       <Text style={[s.sub, { color: p.theme.textSecondary }]}>{t("hm_quizSub")}</Text>

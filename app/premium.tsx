@@ -5,6 +5,7 @@
 import TouchableOpacity from "@/app/components/AppPressable"
 import { useTheme } from "@/context/themeContext"
 import { usePremium } from "@/lib/premium"
+import { useQuizFree } from "@/lib/quizAccess"
 import { startPremiumWelcome } from "@/lib/premiumNew"
 import { buyPlan, lastPlansProblem, loadPlans, websiteLinkAllowed, manageSubscription, readStorePremiumUntil, restorePlans, setupPurchases, type PlanOption } from "@/lib/purchases"
 import { supabase } from "@/lib/supabase"
@@ -69,6 +70,9 @@ function PremiumScreen() {
   const { theme } = useTheme()
   const { t, i18n } = useTranslation()
   const premium = usePremium()
+  // While the Daily Quiz is free for everyone it is not listed as a Premium feature.
+  const quizFree = useQuizFree()
+  const features = quizFree ? FEATURES.filter(f => f.key !== "pw_f12") : FEATURES
   const [plans, setPlans] = useState<PlanOption[] | null>(null)
   const [chosen, setChosen] = useState<"monthly" | "yearly">("yearly")
   const [busy, setBusy] = useState<"buy" | "restore" | null>(null)
@@ -168,7 +172,7 @@ function PremiumScreen() {
 
         {/* What you get */}
         <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-          {FEATURES.map(f => (
+          {features.map(f => (
             <View key={f.key} style={styles.feature}>
               <View style={styles.featureIcon}>
                 <Ionicons name={f.icon} size={18} color={GOLD} />

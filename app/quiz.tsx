@@ -4,7 +4,7 @@
 import TouchableOpacity from "@/app/components/AppPressable"
 import { useTheme } from "@/context/themeContext"
 import { doneThisWeek, loadToday, quizKindFor, quizStats, reportQuestion, saveResult, type QuizResult, type QuizToday, type QuizTopic } from "@/lib/dailyQuiz"
-import { usePremium } from "@/lib/premium"
+import { useQuizAccess } from "@/lib/quizAccess"
 import { showPremiumPrompt } from "@/lib/premiumPrompt"
 import { Ionicons } from "@expo/vector-icons"
 import * as Haptics from "expo-haptics"
@@ -37,7 +37,9 @@ export default function QuizScreen() {
   const insets = useSafeAreaInsets()
   const { theme } = useTheme()
   const { t, i18n } = useTranslation()
-  const { isPremium } = usePremium()
+  // "open" = Premium, or the quiz is free for everyone right now (see lib/quizAccess).
+  const { open: canPlay, loggedIn } = useQuizAccess()
+  const isPremium = canPlay && loggedIn
   const lang = (i18n.language || "en").slice(0, 2)
 
   const [loading, setLoading] = useState(true)
@@ -189,7 +191,22 @@ export default function QuizScreen() {
   // ─── screens ────────────────────────────────────────────────────────────
   let body: ReactNode = null
 
-  if (!isPremium) {
+  if (canPlay && !loggedIn) {
+    // Free for everyone, but we need an account to save scores and streaks.
+    body = (
+      <View style={[styles.hero, { backgroundColor: theme.card, borderColor: GOLD }]}>
+        <View style={styles.heroIcon}>
+          <Ionicons name="school" size={30} color={NAVY} />
+        </View>
+        <Text style={[styles.heroTitle, { color: theme.text }]}>{t("dq_freeTitle")}</Text>
+        <Text style={[styles.heroBody, { color: theme.textSecondary }]}>{t("dq_loginToPlay")}</Text>
+        <TouchableOpacity style={styles.primaryBtn} onPress={() => router.push("/auth/login" as any)}>
+          <Ionicons name="log-in" size={16} color={NAVY} />
+          <Text style={styles.primaryText}>{t("login")}</Text>
+        </TouchableOpacity>
+      </View>
+    )
+  } else if (!isPremium) {
     body = (
       <>
         <View style={[styles.hero, { backgroundColor: theme.card, borderColor: GOLD }]}>

@@ -3002,5 +3002,8 @@
   "pw_onlyPerMonth": "Aylık sadece {{price}}",
   "pw_flexible": "Esnek, istediğin zaman iptal et",
   "pw_ctaYearly": "Yıllık al · %{{pct}} tasarruf",
-  "pw_cancelAnytime": "İstediğin zaman iptal et. Gizli ücret yok."
+  "pw_cancelAnytime": "İstediğin zaman iptal et. Gizli ücret yok.",
+  "hm_quizFree": "Herkese ücretsiz",
+  "dq_freeTitle": "Günlük Bilgi Yarışması herkese ücretsiz",
+  "dq_loginToPlay": "Oynamak, puanını kaydetmek ve serini sürdürmek için giriş yap ya da ücretsiz hesap oluştur."
 }

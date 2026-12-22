@@ -3007,5 +3007,8 @@
   "pw_onlyPerMonth": "Seulement {{price}} par mois",
   "pw_flexible": "Flexible, sans engagement",
   "pw_ctaYearly": "Choisir l'annuel · -{{pct}} %",
-  "pw_cancelAnytime": "Annulable à tout moment. Aucuns frais cachés."
+  "pw_cancelAnytime": "Annulable à tout moment. Aucuns frais cachés.",
+  "hm_quizFree": "Gratuit pour tous",
+  "dq_freeTitle": "Le quiz du jour est gratuit pour tous",
+  "dq_loginToPlay": "Connectez-vous ou créez un compte gratuit pour jouer, enregistrer votre score et garder votre série."
 }
