@@ -3007,5 +3007,9 @@
   "pw_cancelAnytime": "Cancel anytime. No hidden fees.",
   "hm_quizFree": "Free for everyone",
   "dq_freeTitle": "The Daily Quiz is free for everyone",
-  "dq_loginToPlay": "Log in or create a free account to play, save your score and keep your streak."
+  "dq_loginToPlay": "Log in or create a free account to play, save your score and keep your streak.",
+  "upd_title": "New update ready",
+  "upd_body": "A new version of UmrahConnect is ready. Restart the app to get the latest features and fixes. It only takes a second.",
+  "upd_restart": "Restart now",
+  "upd_later": "Later"
 }

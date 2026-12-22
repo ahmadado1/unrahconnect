@@ -3005,5 +3005,9 @@
   "pw_cancelAnytime": "İstediğin zaman iptal et. Gizli ücret yok.",
   "hm_quizFree": "Herkese ücretsiz",
   "dq_freeTitle": "Günlük Bilgi Yarışması herkese ücretsiz",
-  "dq_loginToPlay": "Oynamak, puanını kaydetmek ve serini sürdürmek için giriş yap ya da ücretsiz hesap oluştur."
+  "dq_loginToPlay": "Oynamak, puanını kaydetmek ve serini sürdürmek için giriş yap ya da ücretsiz hesap oluştur.",
+  "upd_title": "Yeni güncelleme hazır",
+  "upd_body": "UmrahConnect'in yeni sürümü hazır. En yeni özellikler ve düzeltmeler için uygulamayı yeniden başlat. Sadece bir saniye sürer.",
+  "upd_restart": "Şimdi yeniden başlat",
+  "upd_later": "Sonra"
 }

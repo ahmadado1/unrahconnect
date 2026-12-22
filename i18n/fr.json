@@ -3010,5 +3010,9 @@
   "pw_cancelAnytime": "Annulable à tout moment. Aucuns frais cachés.",
   "hm_quizFree": "Gratuit pour tous",
   "dq_freeTitle": "Le quiz du jour est gratuit pour tous",
-  "dq_loginToPlay": "Connectez-vous ou créez un compte gratuit pour jouer, enregistrer votre score et garder votre série."
+  "dq_loginToPlay": "Connectez-vous ou créez un compte gratuit pour jouer, enregistrer votre score et garder votre série.",
+  "upd_title": "Nouvelle mise à jour prête",
+  "upd_body": "Une nouvelle version d'UmrahConnect est prête. Redémarrez l'application pour profiter des dernières nouveautés et corrections. Cela ne prend qu'une seconde.",
+  "upd_restart": "Redémarrer",
+  "upd_later": "Plus tard"
 }
