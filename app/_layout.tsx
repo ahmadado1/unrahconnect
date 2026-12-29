@@ -1,5 +1,7 @@
 import { loginPurchases, logoutPurchases, setupPurchases } from "@/lib/purchases"
 import { registerBackgroundRebook } from "@/lib/backgroundRebook"
+// Family finder: defines the background location task (must load at start-up).
+import { resumeTripMode } from "@/lib/family"
 import { AnimatedHeroIcon } from "@/components/AnimatedHeroIcon";
 import { AIGuideProvider } from "@/context/AIGuideContext";
 import { ThemeProvider, useTheme } from "@/context/themeContext";
@@ -32,7 +34,7 @@ import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, AppState, Dimensions, StyleSheet, Text, View } from "react-native";
 import * as ScreenOrientation from "expo-screen-orientation";
 import { auditAllMushafPages, purgeEmptyCachedPages } from "../lib/quranPageCache";
-import { clearLocalAuth, getValidSession, supabase, syncUserLanguage } from "../lib/supabase";
+import { clearLocalAuth, getSessionOrOffline, getValidSession, supabase, syncUserLanguage } from "../lib/supabase";
 import StoreReviewPrompt from "@/components/StoreReviewPrompt";
 import PrayerAlertProvider from "./components/PrayerAlertProvider";
 import QuranBackgroundDownload from "./components/QuranBackgroundDownload";
@@ -80,6 +82,15 @@ export default function RootLayout() {
       return
     }
 
+    // Family finder: SOS from a family member → their map. "X is looking for you" → Family screen.
+    if (data?.screen === "family" && typeof data?.userId === "string") {
+      router.push({ pathname: "/family/map", params: { userId: data.userId } } as any)
+      return
+    }
+    if (data?.screen === "family-share") {
+      router.push("/family" as any)
+      return
+    }
     if (data?.screen === "agency-announcement" && typeof data?.agentId === "string") {
       router.push(`/agent/${data.agentId}` as any)
       return
@@ -292,8 +303,9 @@ export default function RootLayout() {
     })
 
     // In-app purchases: start RevenueCat for the logged-in account.
-    void supabase.auth.getSession().then(({ data }) => {
-      void setupPurchases(data.session?.user.id)
+    // Offline with an expired token: use the account saved on the phone, never an anonymous user.
+    void getSessionOrOffline().then(session => {
+      void setupPurchases(session?.user?.id)
     })
 
     const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
@@ -359,6 +371,8 @@ export default function RootLayout() {
           const uid = data.session?.user?.id
           if (uid) void import("@/lib/deviceGuard").then(m => m.noteAppOpen(uid)).catch(() => {})
         }).catch(() => {})
+        // Family finder: send a fresh spot if Trip mode is on.
+        void resumeTripMode().catch(() => {})
       }
     })
 
@@ -367,6 +381,7 @@ export default function RootLayout() {
 
     void registerAdhanCategory()
     void registerBackgroundRebook()
+    void resumeTripMode().catch(() => {})
 
     Notifications.getLastNotificationResponseAsync().then(async response => {
       if (!response) return
@@ -546,6 +561,7 @@ function AppStack() {
       <Stack.Screen name="auth/setup" />
       <Stack.Screen name="auth/plans" />
       <Stack.Screen name="agent/dashboard" />
+      <Stack.Screen name="agent/plans" />
       <Stack.Screen name="agent/apply" />
       <Stack.Screen name="nearby/[kind]" />
       <Stack.Screen name="agent/index" />

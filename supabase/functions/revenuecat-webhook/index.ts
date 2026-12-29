@@ -5,6 +5,11 @@
 // user_premium.store_until. Asking again (instead of trusting each event) keeps it right even
 // when events arrive late or out of order. Website Premium (premium_until) is never touched.
 //
+// Agency plans (Listed / Featured) bought in the app use their own entitlements (agency_listed,
+// agency_featured). For those we copy the plan and "paid until" date onto the agency instead.
+// The app also calls this function right after an agency pays ({ action: "sync_agency" } with the
+// user's login), so the agency is listed at once instead of waiting for RevenueCat.
+//
 // Secrets (Supabase Dashboard > Edge Functions > Secrets):
 //   REVENUECAT_WEBHOOK_AUTH  any long random text; the same text goes in RevenueCat > Integrations > Webhooks > Authorization header
 //   REVENUECAT_SECRET_KEY    RevenueCat > API keys > Secret key (starts with sk_). Never put it in the app.
@@ -20,13 +25,19 @@ function reply(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } })
 }
 
-/** Current Premium of one app user, from RevenueCat. null = no Premium. */
-async function premiumFromRevenueCat(appUserId: string, secret: string) {
+/** Everything RevenueCat knows about one app user (entitlements, subscriptions). */
+// deno-lint-ignore no-explicit-any
+async function subscriberFromRevenueCat(appUserId: string, secret: string): Promise<any> {
   const res = await fetch(`https://api.revenuecat.com/v1/subscribers/${encodeURIComponent(appUserId)}`, {
     headers: { Authorization: `Bearer ${secret}`, "Content-Type": "application/json" },
   })
   if (!res.ok) throw new Error(`revenuecat ${res.status}`)
-  const json = await res.json()
+  return await res.json()
+}
+
+/** Current Premium of one app user, from RevenueCat. null = no Premium. */
+// deno-lint-ignore no-explicit-any
+function premiumFrom(json: any) {
   const now = Date.now()
   // The active one (no end date, or an end date in the future).
   const ent = ENTITLEMENTS.map(id => json?.subscriber?.entitlements?.[id])
@@ -40,6 +51,59 @@ async function premiumFromRevenueCat(appUserId: string, secret: string) {
     product,
     store: String(sub.store ?? ""),
   }
+}
+
+// ---------------------------------------------------------------------------
+// Agency plans bought in the app (Listed / Featured, monthly or 3 months).
+// Copies the plan and the store's "paid until" date onto the agency this user owns.
+//  * Featured -> plan "pro", Listed -> plan "basic" (the names the database uses).
+//  * paid_until only moves forward (a longer website payment is never cut short).
+//  * An expired agency becomes active again. Pending (not approved yet) and suspended agencies
+//    are left alone: paying never skips our review.
+// ---------------------------------------------------------------------------
+const AGENCY_ENTITLEMENTS = { featured: "agency_featured", listed: "agency_listed" }
+
+/** True when this event is about an agency product (agency_listed_monthly, agency_featured:3months ...). */
+// deno-lint-ignore no-explicit-any
+function isAgencyEvent(event: any) {
+  return [event.product_id, event.new_product_id].some(v => String(v ?? "").startsWith("agency_"))
+}
+
+// deno-lint-ignore no-explicit-any
+async function syncAgency(supabase: any, userId: string, json: any) {
+  const now = Date.now()
+  // deno-lint-ignore no-explicit-any
+  const active = (id: string): any => {
+    const e = json?.subscriber?.entitlements?.[id]
+    return e && (!e.expires_date || Date.parse(e.expires_date) > now) ? e : null
+  }
+  const featured = active(AGENCY_ENTITLEMENTS.featured)
+  const ent = featured ?? active(AGENCY_ENTITLEMENTS.listed)
+  if (!ent) return { plan: null, updated: 0 }
+  const tier = featured ? "featured" : "listed"
+  const until = (ent.expires_date ? String(ent.expires_date) : "2099-12-31").slice(0, 10)
+
+  const { data: agents, error } = await supabase
+    .from("agents")
+    .select("id, status, paid_until")
+    .or(`owner_user_id.eq.${userId},user_id.eq.${userId}`)
+  if (error) throw new Error(error.message)
+
+  let updated = 0
+  for (const a of agents ?? []) {
+    const status = String(a.status ?? "").toLowerCase()
+    if (status === "pending" || status === "suspended") continue
+    const current = a.paid_until ? String(a.paid_until).slice(0, 10) : ""
+    const patch: Record<string, string> = {
+      plan: tier === "featured" ? "pro" : "basic",
+      paid_until: current > until ? current : until,
+    }
+    if (status === "expired") patch.status = "active"
+    const { error: upErr } = await supabase.from("agents").update(patch).eq("id", a.id)
+    if (upErr) console.error("agency sync error:", upErr.message)
+    else updated++
+  }
+  return { plan: tier, updated }
 }
 
 // ---------------------------------------------------------------------------
@@ -65,6 +129,8 @@ async function handleCommission(supabase: any, event: any) {
   }
 
   if (!PAID_EVENTS.includes(type) || event.period_type === "TRIAL") return
+  // Agency plans are paid by agencies themselves: no commission on them.
+  if (isAgencyEvent(event)) return
   const userId = typeof event.app_user_id === "string" && UUID.test(event.app_user_id) ? event.app_user_id : null
   const gross = Number(event.price ?? 0) // USD
   if (!userId || !(gross > 0)) return
@@ -90,9 +156,28 @@ async function handleCommission(supabase: any, event: any) {
 serve(async req => {
   if (req.method !== "POST") return reply({ error: "method" }, 405)
   const auth = Deno.env.get("REVENUECAT_WEBHOOK_AUTH")
-  if (!auth || req.headers.get("Authorization") !== auth) return reply({ error: "unauthorized" }, 401)
+  const header = req.headers.get("Authorization") ?? ""
   const secret = Deno.env.get("REVENUECAT_SECRET_KEY")
   if (!secret) return reply({ error: "not_configured" }, 503)
+
+  // ─── The app asks: "I just paid for an agency plan, update my agency now" ───
+  // Sent with the user's own login, so a user can only ever sync their own account.
+  if (!auth || header !== auth) {
+    if (!header.startsWith("Bearer ")) return reply({ error: "unauthorized" }, 401)
+    try {
+      const body = await req.json().catch(() => ({}))
+      if (body?.action !== "sync_agency") return reply({ error: "unauthorized" }, 401)
+      const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!)
+      const { data: who } = await supabase.auth.getUser(header.slice(7))
+      const userId = who?.user?.id
+      if (!userId) return reply({ error: "unauthorized" }, 401)
+      const result = await syncAgency(supabase, userId, await subscriberFromRevenueCat(userId, secret))
+      return reply({ ok: true, ...result })
+    } catch (e) {
+      console.error("sync_agency error:", e)
+      return reply({ error: "failed" }, 500)
+    }
+  }
 
   try {
     const body = await req.json()
@@ -108,7 +193,8 @@ serve(async req => {
 
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!)
     for (const userId of ids) {
-      const info = await premiumFromRevenueCat(userId, secret)
+      const json = await subscriberFromRevenueCat(userId, secret)
+      const info = premiumFrom(json)
       const store = info?.store === "app_store" ? "apple" : info?.store === "play_store" ? "google" : info?.store || null
       const plan = info ? (/year|annual/i.test(info.product) ? "yearly" : "monthly") : null
       // Keep the website columns as they are; only the store_* columns change here.
@@ -141,6 +227,15 @@ serve(async req => {
         const name = String(meta.full_name ?? meta.name ?? "").split(" ")[0]
         if (user?.email && (await sendPremiumWelcome(user.email, name, meta.language))) {
           await supabase.from("user_premium").update({ store_welcome_sent: new Date().toISOString() }).eq("user_id", userId)
+        }
+      }
+
+      // Agency plan bought / renewed / changed in the app: update the agency too.
+      if (isAgencyEvent(event)) {
+        try {
+          await syncAgency(supabase, userId, json)
+        } catch (e) {
+          console.error("agency sync failed:", e)
         }
       }
     }

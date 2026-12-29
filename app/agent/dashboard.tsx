@@ -1,6 +1,7 @@
 // Agent Dashboard (in the app).
 // Shows real numbers only: pilgrims joined, contacts this month, listing status.
-// No prices or payment links here (App Store / Play rules) — plans are handled on the website and by email.
+// Plans (Listed / Featured) are bought in the app on app/agent/plans.tsx through Apple / Google.
+// No website prices or payment links here (App Store / Play rules).
 import TripChecklistChips from "@/app/components/TripChecklist"
 import { getAgencyChecklist, setChecklistItem, type CheckItem } from "@/lib/tripChecklist"
 import QRCode from "react-native-qrcode-svg"
@@ -244,7 +245,14 @@ export default function AgentDashboard() {
                   ? t("dashSuspendedBody")
                   : t("dashInactiveBody")}
           </Text>
-          {mode === "inactive" || mode === "suspended" ? (
+          {mode === "inactive" ? (
+            // Expired / not paid: pay right here in the app
+            <TouchableOpacity style={[styles.goldBtn, { alignSelf: "flex-start", marginTop: 12 }]} onPress={() => router.push("/agent/plans" as any)}>
+              <Ionicons name="pricetags-outline" size={16} color={NAVY} />
+              <Text style={styles.goldBtnText}>{t("dashSeePlans")}</Text>
+            </TouchableOpacity>
+          ) : null}
+          {mode === "suspended" ? (
             <AddressChip copied={copied === "site"} onPress={() => copy(SITE_ADDRESS, "site")} t={t} />
           ) : null}
         </View>
@@ -300,6 +308,23 @@ export default function AgentDashboard() {
 
         {/* ─── Earnings: 10% of Premium paid by pilgrims this agent brought ─ */}
         <AgentEarningsCard agentId={agent.id} />
+
+        {/* ─── Agency plans (Listed / Featured), bought in the app ─────── */}
+        {mode === "active" || mode === "inactive" ? (
+          <TouchableOpacity
+            style={[styles.card, styles.actionRow, { backgroundColor: theme.card, borderColor: theme.border }]}
+            onPress={() => router.push("/agent/plans" as any)}
+          >
+            <View style={styles.actionIcon}>
+              <Ionicons name="star-outline" size={18} color={GOLD} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.actionTitle, { color: theme.text }]}>{t("dashPlansBtn")}</Text>
+              <Text style={[styles.small, { color: theme.textSecondary, marginTop: 1 }]}>{t("dashPlansSub")}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={18} color={GOLD} />
+          </TouchableOpacity>
+        ) : null}
 
         {/* ─── Preview my public profile (only when listed) ────────────── */}
         {mode === "active" ? (
