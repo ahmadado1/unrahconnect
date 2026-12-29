@@ -2,9 +2,9 @@
   "expo": {
     "name": "UmrahConnect",
     "slug": "UmrahConnect",
-    "version": "1.1.4",
+    "version": "1.1.5",
     "orientation": "default",
-    "icon": "./assets/images/logo-icon.png",
+    "icon": "./assets/images/icon-2027.png",
     "scheme": "umrahconnect",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -24,10 +24,11 @@
         ],
         "UIBackgroundModes": [
           "audio",
-          "fetch"
+          "fetch",
+          "location"
         ],
-        "NSLocationWhenInUseUsageDescription": "UmrahConnect uses your location for prayer times, Qibla direction, and nearby services.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "UmrahConnect uses your location for prayer times, Qibla direction, and nearby services.",
+        "NSLocationWhenInUseUsageDescription": "UmrahConnect uses your location for prayer times, Qibla direction, nearby services, and to share your location with family members you choose (Family finder).",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "When you turn on Trip mode in Family finder, UmrahConnect shares your location with the family members you chose, even when the app is closed, so they can find you if you get separated. You can turn it off at any time.",
         "NSAlarmKitUsageDescription": "UmrahConnect can use alarms for prayer times.",
         "NSSupportsLiveActivities": true
       },
@@ -45,7 +46,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/android-adaptive-foreground.png",
+        "foregroundImage": "./assets/images/android-adaptive-foreground-2027.png",
         "backgroundColor": "#041E35"
       },
       "package": "com.myumrahconnect.app",
@@ -91,7 +92,9 @@
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
         "com.android.vending.BILLING",
-        "android.permission.CAMERA"
+        "android.permission.CAMERA",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.FOREGROUND_SERVICE_LOCATION"
       ],
       "blockedPermissions": [
         "android.permission.ACTIVITY_RECOGNITION",
@@ -105,6 +108,16 @@
     },
     "plugins": [
       "expo-router",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "When you turn on Trip mode in Family finder, UmrahConnect shares your location with the family members you chose, even when the app is closed, so they can find you if you get separated. You can turn it off at any time.",
+          "locationWhenInUsePermission": "UmrahConnect uses your location for prayer times, Qibla direction, nearby services, and to share your location with family members you choose (Family finder).",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
       [
         "react-native-maps",
         {

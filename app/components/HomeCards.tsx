@@ -253,6 +253,7 @@ export function QuickAccessCard() {
       { key: "maps", emoji: "🗺️", label: t("maps"), route: "/(tabs)/maps" },
       { key: "services", emoji: "🚌", label: t("services"), route: "/(tabs)/services" },
       { key: "calendar", emoji: "📅", label: t("hm_qaCalendar"), route: "/islamic-calendar" },
+      { key: "family", emoji: "👨‍👩‍👦", label: t("fam_short"), route: "/family" },
       { key: "quiz", emoji: "📝", label: t("dq_title"), route: "/quiz" },
     ],
     [t],

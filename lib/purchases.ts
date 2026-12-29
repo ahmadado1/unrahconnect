@@ -100,7 +100,16 @@ async function saveFromInfo(info: CustomerInfo) {
   // Lifetime purchases have no expiration date: treat as far in the future.
   const until = ent ? (ent.expirationDate ?? "2099-12-31T00:00:00Z") : null
   if (until) await AsyncStorage.setItem(STORE_CACHE_KEY, until).catch(() => {})
-  else await AsyncStorage.removeItem(STORE_CACHE_KEY).catch(() => {})
+  else {
+    // "No Premium" is only believed when it is a fresh answer from RevenueCat's server for the
+    // real account. Offline, RevenueCat hands back an old saved answer, and before login it may
+    // describe an anonymous user: neither may take Premium away from a paying pilgrim.
+    const anonymous = String(info.originalAppUserId || "").startsWith("$RCAnonymousID")
+    const askedAt = new Date(info.requestDate || 0).getTime()
+    const fresh = Number.isFinite(askedAt) && Date.now() - askedAt < 10 * 60 * 1000
+    if (anonymous || !fresh) return readStorePremiumUntil()
+    await AsyncStorage.removeItem(STORE_CACHE_KEY).catch(() => {})
+  }
   // Tell the rest of the app (lib/premium.ts) that Premium may have changed.
   for (const fn of listeners) fn()
   return until

@@ -22,6 +22,13 @@ export async function syncPushToken(userId: string | null | undefined) {
         importance: Notifications.AndroidImportance.HIGH,
         sound: "default",
       }).catch(() => {})
+      // Family finder: SOS and "is looking for you"
+      await Notifications.setNotificationChannelAsync("family-alerts", {
+        name: "Family finder",
+        importance: Notifications.AndroidImportance.MAX,
+        sound: "default",
+        vibrationPattern: [0, 400, 200, 400],
+      }).catch(() => {})
     }
     const projectId =
       (Constants.expoConfig?.extra as { eas?: { projectId?: string } } | undefined)?.eas?.projectId ??

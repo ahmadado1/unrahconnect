@@ -23,6 +23,7 @@ const NAVY = "#1E3A5F"
 const GOLD = "#C9A84C"
 
 const FEATURES: { icon: keyof typeof Ionicons.glyphMap; key: string }[] = [
+  { icon: "people", key: "pw_f13" },
   { icon: "volume-high", key: "pw_f2" },
   { icon: "book", key: "pw_f3" },
   { icon: "map", key: "pw_f4" },

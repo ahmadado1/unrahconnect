@@ -45,18 +45,38 @@ function todayKey() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
 }
 
-function stateFrom(until: string | null, webOnly: string | null = null, agency: AgencyAccess = null): PremiumState {
+/** "YYYY-MM-DD" a number of days ago. */
+function daysAgoKey(days: number) {
+  const d = new Date(Date.now() - days * 86400000)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+}
+
+/**
+ * Offline grace: an App Store / Google Play subscription renews by itself, but the phone can only
+ * learn about the renewal online. So when we can't check, a store subscription stays Premium for
+ * up to 7 days after its last known end date instead of dropping to free in the middle of a trip.
+ */
+const OFFLINE_GRACE_DAYS = 7
+
+// Last answer, shared by every screen, so a screen never flashes "free" while it loads.
+let lastState: PremiumState | null = null
+
+function stateFrom(until: string | null, webOnly: string | null = null, agency: AgencyAccess = null, offline = false): PremiumState {
   const day = until ? until.slice(0, 10) : null
   const web = webOnly ? webOnly.slice(0, 10) : null
   // Verified agencies and admins: everything included, no dates, nothing "ends".
   if (agency === "verified") return { isPremium: true, until: null, autoRenew: true, agency }
-  return {
+  // The winning date is not the website date, so it is a store subscription.
+  const autoRenew = Boolean(day && (!web || day > web))
+  const graceOk = offline && autoRenew && Boolean(day && day >= daysAgoKey(OFFLINE_GRACE_DAYS))
+  const state = {
     agency,
-    isPremium: Boolean(day && day >= todayKey()),
+    isPremium: Boolean(day && (day >= todayKey() || graceOk)),
     until: day,
-    // The winning date is not the website date, so it is a store subscription.
-    autoRenew: Boolean(day && (!web || day > web)),
+    autoRenew,
   }
+  lastState = state
+  return state
 }
 
 /** The later of two dates ("YYYY-MM-DD..." or null). */
@@ -69,7 +89,7 @@ function later(a: string | null, b: string | null) {
 }
 
 /** Last known answer, saved on the phone (works offline and in notification code). */
-export async function readCachedPremium(): Promise<PremiumState> {
+export async function readCachedPremium(offline = false): Promise<PremiumState> {
   try {
     const [web, store, webOnly, agencyRaw] = await Promise.all([
       AsyncStorage.getItem(CACHE_KEY),
@@ -79,9 +99,10 @@ export async function readCachedPremium(): Promise<PremiumState> {
     ])
     const agency: AgencyAccess = agencyRaw === "verified" || agencyRaw === "pending" ? agencyRaw : null
     agencyNow = agency
-    return stateFrom(later(web, store), webOnly, agency)
+    return stateFrom(later(web, store), webOnly, agency, offline)
   } catch {
-    return stateFrom(null)
+    // Can't read the phone's storage: keep whatever we knew, never drop to free.
+    return lastState ?? stateFrom(null)
   }
 }
 
@@ -91,7 +112,7 @@ export async function refreshPremium(): Promise<PremiumState> {
     const { data: { session }, error: sessionError } = await supabase.auth.getSession()
     if (!session) {
       // Offline with an expired token: still logged in, keep the Premium we already know about.
-      if (sessionError || (await getSessionOrOffline())) return readCachedPremium()
+      if (sessionError || (await getSessionOrOffline())) return readCachedPremium(true)
       await AsyncStorage.multiRemove([CACHE_KEY, WEB_ONLY_KEY, AGENCY_KEY]).catch(() => {})
       agencyNow = null
       return stateFrom(null)
@@ -122,7 +143,7 @@ export async function refreshPremium(): Promise<PremiumState> {
     return stateFrom(until, webOnly, agency)
   } catch (e) {
     console.log("[Premium] refresh failed, using saved value:", e)
-    return readCachedPremium()
+    return readCachedPremium(true)
   }
 }
 
@@ -133,12 +154,15 @@ export async function refreshPremium(): Promise<PremiumState> {
  */
 async function refreshAgencyAccess(userId: string, saysAgent: boolean): Promise<AgencyAccess> {
   try {
-    const { data: profile } = await supabase.from("profiles").select("role").eq("id", userId).maybeSingle()
+    const { data: profile, error: profileError } = await supabase.from("profiles").select("role").eq("id", userId).maybeSingle()
+    // Offline (the request failed): keep the saved answer instead of treating it as "no agency".
+    if (profileError) throw profileError
     const role = (profile as { role?: string } | null)?.role
     let access: AgencyAccess = null
     if (role === "admin") access = "verified"
     else if (saysAgent || role === "agent") {
-      const { data: agency } = await supabase.from("own_agents").select("verified").eq("owner_user_id", userId).maybeSingle()
+      const { data: agency, error: agencyError } = await supabase.from("own_agents").select("verified").eq("owner_user_id", userId).maybeSingle()
+      if (agencyError) throw agencyError
       access = (agency as { verified?: boolean } | null)?.verified ? "verified" : "pending"
     }
     if (access) await AsyncStorage.setItem(AGENCY_KEY, access)
@@ -159,7 +183,8 @@ export async function isPremiumNow() {
 
 /** React hook: { isPremium, until, refresh }. Re-checks when the app comes back to the front. */
 export function usePremium() {
-  const [state, setState] = useState<PremiumState>({ isPremium: false, until: null, autoRenew: false, agency: agencyNow })
+  // Start from the last known answer (not "free"), so Premium screens don't flicker or lock.
+  const [state, setState] = useState<PremiumState>(lastState ?? { isPremium: false, until: null, autoRenew: false, agency: agencyNow })
 
   const refresh = useCallback(async () => {
     const next = await refreshPremium()
