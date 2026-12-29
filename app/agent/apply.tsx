@@ -3,7 +3,8 @@
 //   (agency details, then documents: PDF, photos or camera all work there).
 // Backup: the same two forms built into the app ("Fill in the app instead").
 //   Step 1: agency details (name, owner, country, cities, phone, WhatsApp…)
-//   Step 2: verification (licence number + 4 documents, photographed with the camera
+//   Step 2: verification (licence number, who they are registered with, business registration,
+//           licence and owner ID required; office photo optional), photographed with the camera
 //           or chosen from the photo library when this app build supports it)
 // If they leave half-way, the Me tab, Home and the Agent Dashboard remind them to finish.
 // No prices or payment links here (store rules): agencies are free for now anyway.
@@ -25,6 +26,7 @@ import {
   canPickFiles,
   canPickFromLibrary,
   DOC_KEYS,
+  REQUIRED_DOC_KEYS,
   getMyApplication,
   pickFromFiles,
   pickFromLibrary,
@@ -175,6 +177,7 @@ export default function AgentApplyScreen() {
     if (!ownerName.trim()) return setError(t("applyOwnerRequired"))
     if (!country.trim()) return setError(t("agentCountryRequired"))
     if (!phone.trim() && !whatsapp.trim()) return setError(t("applyPhoneRequired"))
+    if (!description.trim()) return setError(t("applyDescRequired"))
     setBusy(true)
     try {
       await submitAgentApplication({
@@ -254,22 +257,21 @@ export default function AgentApplyScreen() {
   }
 
   // ─── Save form 2 ──────────────────────────────────────────────────────────
-  const saveDocuments = async (finishLater = false) => {
+  // Licence number, who they are registered with, and the 3 required documents must all be there.
+  const saveDocuments = async () => {
     if (!app) return
     setError("")
-    const allDocsThere = DOC_KEYS.every(key => docs[key] || app[key])
-    if (!finishLater) {
-      if (!licenceNumber.trim()) return setError(t("applyLicenceRequired"))
-      if (!allDocsThere) return setError(t("applyDocsRequired"))
-    }
+    const requiredDocsThere = REQUIRED_DOC_KEYS.every(key => docs[key] || app[key])
+    if (!licenceNumber.trim()) return setError(t("applyLicenceRequired"))
+    if (!licenceAuthority.trim()) return setError(t("applyAuthorityRequired"))
+    if (!requiredDocsThere) return setError(t("applyDocsRequired"))
     setBusy(true)
     try {
       await saveVerification(app, { licenceNumber, licenceAuthority, businessRegNumber, officeAddress }, docs)
       const fresh = await getMyApplication()
       setApp(fresh)
       setDocs({})
-      if (finishLater) router.back()
-      else setStep(applicationGaps(fresh).length ? "documents" : "done")
+      setStep(applicationGaps(fresh).length ? "documents" : "done")
     } catch (e) {
       console.log("Apply docs error:", e)
       setError(e instanceof Error && e.message === "TOO_BIG" ? t("applyTooBig") : t("somethingWentWrong"))
@@ -475,7 +477,7 @@ export default function AgentApplyScreen() {
                     <Ionicons name={DOC_ICON[key]} size={20} color={GOLD} />
                     <Text style={[styles.docTitle, { color: theme.text }]}>{t(DOC_LABEL[key])}</Text>
                     <Text style={[styles.docState, { color: picked || uploaded ? GREEN : "#B45309" }]}>
-                      {picked ? t("applyReady") : uploaded ? t("applyUploaded") : t("applyMissing")}
+                      {picked ? t("applyReady") : uploaded ? t("applyUploaded") : REQUIRED_DOC_KEYS.includes(key) ? t("applyMissing") : "—"}
                     </Text>
                   </View>
                   {/* Preview: the photo, or the PDF's name */}
@@ -500,11 +502,8 @@ export default function AgentApplyScreen() {
 
             {error ? <Text style={styles.error}>{error}</Text> : null}
             {busy ? <Text style={[styles.hint, { color: theme.textSecondary, textAlign: "center" }]}>{t("applyUploading")}</Text> : null}
-            <TouchableOpacity style={[styles.primaryBtn, busy && { opacity: 0.6 }]} onPress={() => saveDocuments(false)} disabled={busy}>
+            <TouchableOpacity style={[styles.primaryBtn, busy && { opacity: 0.6 }]} onPress={() => saveDocuments()} disabled={busy}>
               {busy ? <ActivityIndicator color={NAVY} /> : <Text style={styles.primaryBtnText}>{t("applySubmit")}</Text>}
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.linkBtn} onPress={() => saveDocuments(true)} disabled={busy}>
-              <Text style={[styles.linkBtnText, { color: theme.textSecondary }]}>{t("applySaveLater")}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={styles.linkBtn} onPress={() => setStep("details")} disabled={busy}>
               <Text style={[styles.linkBtnText, { color: theme.textSecondary }]}>{t("applyEditDetails")}</Text>

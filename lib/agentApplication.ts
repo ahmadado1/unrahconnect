@@ -11,6 +11,8 @@ const SITE_URL = "https://myumrahconnect.com"
 
 export const DOC_KEYS = ["doc_business_reg", "doc_licence", "doc_owner_id", "doc_office_photo"] as const
 export type DocKey = (typeof DOC_KEYS)[number]
+/** Documents an agency must upload. The office photo is optional. */
+export const REQUIRED_DOC_KEYS: readonly DocKey[] = ["doc_business_reg", "doc_licence", "doc_owner_id"]
 
 /** The signed-in agency's own row (the "own_agents" view only returns your own agency). */
 export type MyApplication = {
@@ -55,12 +57,13 @@ export async function getMyApplication(): Promise<MyApplication | null> {
   return (data as MyApplication | null) ?? null
 }
 
-/** What is still missing before we can verify (licence number + 4 documents). */
-export function applicationGaps(app: MyApplication | null): (DocKey | "licence_number")[] {
-  if (!app) return ["licence_number", ...DOC_KEYS]
-  const missing: (DocKey | "licence_number")[] = []
+/** What is still missing before we can verify (licence number, who they are registered with, 3 documents). */
+export function applicationGaps(app: MyApplication | null): (DocKey | "licence_number" | "licence_authority")[] {
+  if (!app) return ["licence_number", "licence_authority", ...REQUIRED_DOC_KEYS]
+  const missing: (DocKey | "licence_number" | "licence_authority")[] = []
   if (!app.licence_number?.trim()) missing.push("licence_number")
-  for (const key of DOC_KEYS) if (!app[key]?.trim()) missing.push(key)
+  if (!app.licence_authority?.trim()) missing.push("licence_authority")
+  for (const key of REQUIRED_DOC_KEYS) if (!app[key]?.trim()) missing.push(key)
   return missing
 }
 
