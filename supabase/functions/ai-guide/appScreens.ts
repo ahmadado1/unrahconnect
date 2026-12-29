@@ -6,7 +6,7 @@ export const APP_SCREENS: { key: string; what: string }[] = [
   // Tabs
   { key: "home", what: "Home tab: next prayer countdown, Quran card, adhkar cards, Quick Access" },
   { key: "guide", what: "Guide tab: prayer times + Adhan voice, Umrah/Hajj guides, Quran, Qibla, Islamic dates" },
-  { key: "maps", what: "Maps tab: all sites, My Location, Makkah places" },
+  { key: "maps", what: "Maps tab: live map with your blue dot (fills the top in Saudi Arabia), family on the map, Share my location / SOS, offline map, holy sites" },
   { key: "services", what: "Services tab: hotels, flights, eSIM, restaurants, Find an Agent, hospitals, transport, shopping" },
   { key: "me", what: "Me tab (My Agency for agencies): profile, favorites, notifications, settings, contact" },
   // Umrah / Hajj
@@ -81,6 +81,9 @@ export const APP_SCREENS: { key: string; what: string }[] = [
   // Agencies
   { key: "agency-dashboard", what: "Agency Dashboard (agencies only): pilgrims, contacts, QR, announcements, earnings" },
   { key: "agency-apply", what: "Agency application: agency details and documents (agencies only)" },
+  { key: "agency-plans", what: "Agency plans (agencies only): Listed or Featured, monthly or 3 months, paid in the app" },
+  // Family
+  { key: "family", what: "Family finder: share my location with family, Trip mode, SOS; Premium to see family members on the map" },
 ]
 
 // Premium-only screens: free pilgrims see a lock there; check the USER account before linking.

@@ -16,6 +16,7 @@ import { openStoreListing } from "@/lib/storeReviewPrompt"
 import { GOLD, NAVY, tabScrollBottom, ui } from "@/lib/ui"
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { usePremium } from "@/lib/premium"
+import { amIAdmin } from "@/lib/admin"
 
 type MenuItem = {
   icon: keyof typeof Ionicons.glyphMap
@@ -35,8 +36,14 @@ export default function MeScreen() {
   const insets = useSafeAreaInsets()
   const [user, setUser] = useState<any>(null)
 
+  const [isAdmin, setIsAdmin] = useState(false)
+
   useEffect(() => {
-    getUserFast().then(({ data: { user } }) => setUser(user))
+    getUserFast().then(({ data: { user } }) => {
+      setUser(user)
+      // Admin accounts see the Admin dashboard button (checked on the server)
+      if (user) amIAdmin().then(setIsAdmin).catch(() => {})
+    })
   }, [])
 
   const premium = usePremium()
@@ -156,6 +163,20 @@ export default function MeScreen() {
             </View>
             <Text style={[styles.sectionLabel, { color: theme.textSecondary }]}>{t("agencyPersonal")}</Text>
           </>
+        ) : null}
+
+        {/* Admin dashboard (only shows for admin accounts) */}
+        {isAdmin ? (
+          <TouchableOpacity
+            style={[styles.menuSection, styles.menuItem, { backgroundColor: "#1E3A5F", borderColor: "#C9A84C", marginBottom: 12 }]}
+            onPress={() => router.push("/admin" as any)}
+          >
+            <View style={[styles.menuIconBg, { backgroundColor: "rgba(201,168,76,0.2)" }]}>
+              <Ionicons name="stats-chart" size={20} color="#C9A84C" />
+            </View>
+            <Text style={[styles.menuText, { color: "#fff" }]}>Admin dashboard</Text>
+            <Ionicons name="chevron-forward" size={18} color="#C9A84C" />
+          </TouchableOpacity>
         ) : null}
 
         {/* Menu */}

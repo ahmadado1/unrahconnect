@@ -93,3 +93,22 @@ async function requestApplicationEmail() {
     console.log("Application email request failed:", e)
   }
 }
+
+/**
+ * Agency already applied: only the contact details and the description can change here
+ * (the agency name, owner and country are checked by our team, so they stay as they are).
+ * The public agency page shows the new details straight away.
+ */
+export async function updateAgencyContact(agentId: string, values: Pick<AgentApplication, "cities" | "phone" | "whatsapp" | "website" | "description">) {
+  const { error } = await supabase
+    .from("agents")
+    .update({
+      cities: citiesToList(values.cities),
+      phone: values.phone.trim() || null,
+      whatsapp: values.whatsapp.trim() || values.phone.trim() || null,
+      website: values.website.trim() || null,
+      description: values.description.trim() || null,
+    })
+    .eq("id", agentId)
+  if (error) throw new Error(error.message)
+}

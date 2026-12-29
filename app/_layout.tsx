@@ -562,6 +562,7 @@ function AppStack() {
       <Stack.Screen name="auth/plans" />
       <Stack.Screen name="agent/dashboard" />
       <Stack.Screen name="agent/plans" />
+      <Stack.Screen name="admin" />
       <Stack.Screen name="agent/apply" />
       <Stack.Screen name="nearby/[kind]" />
       <Stack.Screen name="agent/index" />

@@ -35,7 +35,7 @@ import {
   type MyApplication,
   type PickedDoc,
 } from "@/lib/agentApplication"
-import { submitAgentApplication } from "@/lib/agentSignup"
+import { submitAgentApplication, updateAgencyContact } from "@/lib/agentSignup"
 import { openAgentWebApplication } from "@/lib/agentWebApply"
 import { COUNTRY_DIALS, countryName } from "@/lib/countries"
 import { getUserFast, supabase } from "@/lib/supabase"
@@ -180,6 +180,14 @@ export default function AgentApplyScreen() {
     if (!description.trim()) return setError(t("applyDescRequired"))
     setBusy(true)
     try {
+      if (app) {
+        // Already applied: only contact details and the description can change.
+        await updateAgencyContact(app.id, { cities, phone, whatsapp, website, description })
+        const fresh = await getMyApplication()
+        setApp(fresh)
+        setStep(applicationGaps(fresh).length ? "documents" : "done")
+        return
+      }
       await submitAgentApplication({
         businessName,
         ownerName,
@@ -281,10 +289,17 @@ export default function AgentApplyScreen() {
   }
 
   // ─── UI helpers ───────────────────────────────────────────────────────────
-  const input = (value: string, onChange: (v: string) => void, label: string, opts: { placeholder?: string; multiline?: boolean; hint?: string; keyboard?: "default" | "url" } = {}) => (
+  const input = (value: string, onChange: (v: string) => void, label: string, opts: { placeholder?: string; multiline?: boolean; hint?: string; keyboard?: "default" | "url"; locked?: boolean } = {}) => (
     <View style={styles.field}>
       <Text style={[styles.label, { color: theme.text }]}>{label}</Text>
       {opts.hint ? <Text style={[styles.hint, { color: theme.textSecondary }]}>{opts.hint}</Text> : null}
+      {opts.locked ? (
+        // Business info already sent for checking: shown, but can't be changed here.
+        <View style={[styles.input, styles.lockedInput, { borderColor: theme.border }]}>
+          <Text style={{ color: theme.textSecondary, flex: 1 }}>{value || "—"}</Text>
+          <Ionicons name="lock-closed" size={14} color={theme.textSecondary} />
+        </View>
+      ) : (
       <TextInput
         value={value}
         onChangeText={onChange}
@@ -295,6 +310,7 @@ export default function AgentApplyScreen() {
         autoCapitalize={opts.keyboard === "url" ? "none" : "sentences"}
         style={[styles.input, opts.multiline && styles.inputMulti, { color: theme.text, borderColor: theme.border, backgroundColor: theme.card }]}
       />
+      )}
     </View>
   )
 
@@ -439,11 +455,17 @@ export default function AgentApplyScreen() {
           // ─── Step 1: agency details ───────────────────────────────────────
           <>
             <Text style={[styles.lead, { color: theme.textSecondary }]}>{t("applyDetailsHint")}</Text>
-            {input(businessName, setBusinessName, t("agencyName"))}
-            {input(ownerName, setOwnerName, t("agentOwnerName"))}
-            <View style={styles.field}>
-              <SelectDropdown label={t("agencyCountry")} value={country} options={countryOptions} onChange={setCountry} />
-            </View>
+            {/* Name, owner and country can't change after applying (our team checks them) */}
+            {app ? <Text style={[styles.hint, { color: theme.textSecondary }]}>{t("applyLockedHint")}</Text> : null}
+            {input(businessName, setBusinessName, t("agencyName"), { locked: Boolean(app) })}
+            {input(ownerName, setOwnerName, t("agentOwnerName"), { locked: Boolean(app) })}
+            {app ? (
+              input(country, setCountry, t("agencyCountry"), { locked: true })
+            ) : (
+              <View style={styles.field}>
+                <SelectDropdown label={t("agencyCountry")} value={country} options={countryOptions} onChange={setCountry} />
+              </View>
+            )}
             {input(cities, setCities, t("agentCitiesLabel"), { placeholder: t("agentCitiesPlaceholder") })}
             <View style={styles.field}>
               <PhoneInput label={t("phoneNumber")} value={phone} onChange={setPhone} />
@@ -463,9 +485,10 @@ export default function AgentApplyScreen() {
           // ─── Step 2: licence + documents ──────────────────────────────────
           <>
             <Text style={[styles.lead, { color: theme.textSecondary }]}>{t("applyDocsHint")}</Text>
-            {input(licenceNumber, setLicenceNumber, t("agentLicenceLabel"))}
-            {input(licenceAuthority, setLicenceAuthority, t("applyLicenceAuthority"))}
-            {input(businessRegNumber, setBusinessRegNumber, t("applyBusinessReg"))}
+            {/* Licence details already saved can't be changed here (they are being checked) */}
+            {input(licenceNumber, setLicenceNumber, t("agentLicenceLabel"), { locked: Boolean(app?.licence_number?.trim()) && !app?.info_request })}
+            {input(licenceAuthority, setLicenceAuthority, t("applyLicenceAuthority"), { locked: Boolean(app?.licence_authority?.trim()) && !app?.info_request })}
+            {input(businessRegNumber, setBusinessRegNumber, t("applyBusinessReg"), { locked: Boolean(app?.business_reg_number?.trim()) && !app?.info_request })}
             {input(officeAddress, setOfficeAddress, t("applyOfficeAddress"))}
 
             {DOC_KEYS.map(key => {
@@ -489,12 +512,15 @@ export default function AgentApplyScreen() {
                   ) : picked ? (
                     <Image source={{ uri: picked.uri }} style={styles.preview} />
                   ) : null}
-                  <View style={styles.docBtns}>
-                    <TouchableOpacity style={styles.docBtn} onPress={() => setUploadFor(key)}>
-                      <Ionicons name="cloud-upload-outline" size={16} color={NAVY} />
-                      <Text style={styles.docBtnText}>{picked || uploaded ? t("applyRetake") : t("applyUpload")}</Text>
-                    </TouchableOpacity>
-                  </View>
+                  {/* A document already uploaded stays (unless our team asked for more information) */}
+                  {!uploaded || app?.info_request ? (
+                    <View style={styles.docBtns}>
+                      <TouchableOpacity style={styles.docBtn} onPress={() => setUploadFor(key)}>
+                        <Ionicons name="cloud-upload-outline" size={16} color={NAVY} />
+                        <Text style={styles.docBtnText}>{picked || uploaded ? t("applyRetake") : t("applyUpload")}</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : null}
                 </View>
               )
             })}
@@ -564,6 +590,7 @@ export default function AgentApplyScreen() {
 }
 
 const styles = StyleSheet.create({
+  lockedInput: { flexDirection: "row", alignItems: "center", gap: 8, opacity: 0.8 },
   screen: { flex: 1 },
   header: { backgroundColor: NAVY, paddingHorizontal: 20, paddingBottom: 16 },
   headerRow: { flexDirection: "row", alignItems: "center", gap: 12 },

@@ -156,6 +156,8 @@ const SCREEN_ROUTES = {
   about: "/about",
   "agency-dashboard": "/agent/dashboard",
   "agency-apply": "/agent/apply?auto=1",
+  "agency-plans": "/agent/plans",
+  family: "/family",
 }
 
 // Older names the AI may still use → the right key
