@@ -7,6 +7,7 @@
 import TouchableOpacity from "@/app/components/AppPressable"
 import { useTheme } from "@/context/themeContext"
 import {
+  agencyPlansOpen,
   buyAgencyPlan,
   currentAgencyTier,
   lastAgencyPlansProblem,
@@ -48,12 +49,14 @@ function savePct(plans: AgencyPlanOption[], tier: AgencyTier) {
 
 /** The agency, the 4 store plans with local prices, and the plan this store account has now. */
 async function fetchAll() {
+  const open = await agencyPlansOpen()
   const [profile, list, now] = await Promise.all([
     getMyAgentProfile().catch(() => null),
-    loadAgencyPlans(),
-    currentAgencyTier(),
+    // Founding offer (plans switched off): nothing to buy, so don't ask the store.
+    open ? loadAgencyPlans() : Promise.resolve([] as AgencyPlanOption[]),
+    open ? currentAgencyTier() : Promise.resolve(null),
   ])
-  return { profile, list, now }
+  return { open, profile, list, now }
 }
 
 export default function AgencyPlansScreen() {
@@ -68,9 +71,11 @@ export default function AgencyPlansScreen() {
   const [length, setLength] = useState<AgencyLength>("monthly")
   const [tier, setTier] = useState<AgencyTier>("featured")
   const [busy, setBusy] = useState<"" | "buy" | "restore">("")
+  const [open, setOpen] = useState(true) // false = founding offer: free for the first 100 agencies
 
   // ─── Load the agency, the store prices and the plan the account has now ──
   const apply = useCallback((r: Awaited<ReturnType<typeof fetchAll>>) => {
+    setOpen(r.open)
     setAgent(r.profile)
     setPlans(r.list)
     setCurrent(r.now)
@@ -192,6 +197,36 @@ export default function AgencyPlansScreen() {
 
         {plans === null ? (
           <ActivityIndicator color={GOLD} style={{ marginTop: 40 }} />
+        ) : !open ? (
+          // ─── Founding offer: first 100 agencies are free ($0) ─────────
+          <>
+            <View style={[styles.note, { backgroundColor: theme.card, borderColor: GREEN }]}>
+              <Ionicons name="gift-outline" size={22} color={GREEN} />
+              <Text style={[styles.noteText, { color: theme.text }]}>{t("ap_foundingBody")}</Text>
+            </View>
+            {(["featured", "listed"] as AgencyTier[]).map(x => (
+              <View key={x} style={[styles.card, { backgroundColor: theme.card, borderColor: x === "featured" ? GOLD : theme.border, borderWidth: x === "featured" ? 2.5 : 1 }]}>
+                <View style={styles.cardTop}>
+                  <Text style={[styles.planName, { color: theme.text }]}>
+                    {x === "featured" ? "★ " : ""}
+                    {planName(x)}
+                  </Text>
+                  <View style={{ alignItems: "flex-end" }}>
+                    <Text style={[styles.price, { color: GREEN }]}>$0</Text>
+                    <Text style={[styles.per, { color: theme.textSecondary }]}>{t("ap_foundingTag")}</Text>
+                  </View>
+                </View>
+                <View style={{ marginTop: 10, gap: 6 }}>
+                  {FEATURES[x].map(key => (
+                    <View key={key} style={{ flexDirection: "row", gap: 8, alignItems: "flex-start" }}>
+                      <Ionicons name="checkmark" size={16} color={GREEN} style={{ marginTop: 1 }} />
+                      <Text style={[styles.feature, { color: theme.text }]}>{t(key)}</Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            ))}
+          </>
         ) : !canBuy ? (
           // ─── Not approved yet / suspended ─────────────────────────────
           <View style={[styles.note, { backgroundColor: theme.card, borderColor: GOLD }]}>
@@ -245,9 +280,11 @@ export default function AgencyPlansScreen() {
 
         {/* ─── Restore / manage / legal (Apple requires these) ─────────── */}
         <View style={styles.links}>
-          <TouchableOpacity onPress={restore} disabled={!!busy}>
-            <Text style={styles.link}>{busy === "restore" ? "…" : t("ap_restore")}</Text>
-          </TouchableOpacity>
+          {open ? (
+            <TouchableOpacity onPress={restore} disabled={!!busy}>
+              <Text style={styles.link}>{busy === "restore" ? "…" : t("ap_restore")}</Text>
+            </TouchableOpacity>
+          ) : null}
           {current ? (
             <TouchableOpacity onPress={() => void manageSubscription()}>
               <Text style={styles.link}>{t("ap_manage")}</Text>

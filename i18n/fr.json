@@ -3142,5 +3142,7 @@
   "mp_previewTitle": "Carte en direct",
   "mp_previewSub": "Voyez-vous, vous et votre famille, sur la carte. Elle s'ouvre toute seule en Arabie saoudite.",
   "mp_open": "Ouvrir la carte",
-  "applyLockedHint": "Le nom de l'agence, le gérant et le pays sont en cours de vérification et ne peuvent pas être modifiés. Vous pouvez encore mettre à jour vos coordonnées et votre description."
+  "applyLockedHint": "Le nom de l'agence, le gérant et le pays sont en cours de vérification et ne peuvent pas être modifiés. Vous pouvez encore mettre à jour vos coordonnées et votre description.",
+  "ap_foundingBody": "Offre agences fondatrices : les 100 premières agences sur UmrahConnect sont référencées gratuitement. Rien à payer maintenant, nous vous préviendrons avant le début des offres payantes.",
+  "ap_foundingTag": "Gratuit pour les 100 premières"
 }

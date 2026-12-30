@@ -3139,5 +3139,7 @@
   "mp_previewTitle": "Live map",
   "mp_previewSub": "See yourself and your family on the map. It opens by itself when you're in Saudi Arabia.",
   "mp_open": "Open map",
-  "applyLockedHint": "Your agency name, owner and country are being checked, so they can't be changed. You can still update your contact details and description."
+  "applyLockedHint": "Your agency name, owner and country are being checked, so they can't be changed. You can still update your contact details and description.",
+  "ap_foundingBody": "Founding agency offer: the first 100 agencies on UmrahConnect are listed for free. Nothing to pay now, we'll tell you before paid plans start.",
+  "ap_foundingTag": "Free for the first 100"
 }

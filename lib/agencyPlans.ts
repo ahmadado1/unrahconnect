@@ -15,6 +15,23 @@ import { setupPurchases } from "./purchases"
 import { supabase } from "./supabase"
 
 export const AGENCY_OFFERING = "agency"
+
+/**
+ * Are paid agency plans switched on? (Supabase app_settings key "agency_plans_open".)
+ * Off (or missing) = founding offer: the first 100 agencies are free, the plans screen shows $0
+ * and nothing can be bought. Switch on later with no app update:
+ *   insert into app_settings (key, value) values ('agency_plans_open', 'true')
+ *   on conflict (key) do update set value = 'true', updated_at = now();
+ */
+export async function agencyPlansOpen(): Promise<boolean> {
+  try {
+    const { data, error } = await supabase.from("app_settings").select("value").eq("key", "agency_plans_open").maybeSingle()
+    if (error) return false
+    return data?.value === true || data?.value === "true"
+  } catch {
+    return false
+  }
+}
 export const AGENCY_ENTITLEMENTS = { featured: "agency_featured", listed: "agency_listed" } as const
 
 export type AgencyTier = "featured" | "listed"

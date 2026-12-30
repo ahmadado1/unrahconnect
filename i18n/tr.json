@@ -3137,5 +3137,7 @@
   "mp_previewTitle": "Canlı harita",
   "mp_previewSub": "Kendinizi ve ailenizi haritada görün. Suudi Arabistan'dayken kendiliğinden açılır.",
   "mp_open": "Haritayı aç",
-  "applyLockedHint": "Acente adı, sahibi ve ülke kontrol ediliyor, bu yüzden değiştirilemez. İletişim bilgilerinizi ve açıklamanızı yine de güncelleyebilirsiniz."
+  "applyLockedHint": "Acente adı, sahibi ve ülke kontrol ediliyor, bu yüzden değiştirilemez. İletişim bilgilerinizi ve açıklamanızı yine de güncelleyebilirsiniz.",
+  "ap_foundingBody": "Kurucu acente teklifi: UmrahConnect'teki ilk 100 acente ücretsiz listelenir. Şimdi ödeme yok, ücretli planlar başlamadan önce size haber vereceğiz.",
+  "ap_foundingTag": "İlk 100 acenteye ücretsiz"
 }
