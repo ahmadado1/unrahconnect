@@ -1,4 +1,5 @@
 import { loginPurchases, logoutPurchases, setupPurchases } from "@/lib/purchases"
+import AnimatedSplash from "@/app/components/AnimatedSplash"
 import { registerBackgroundRebook } from "@/lib/backgroundRebook"
 // Family finder: defines the background location task (must load at start-up).
 import { resumeTripMode } from "@/lib/family"
@@ -486,6 +487,9 @@ const checkAuth = async () => {
                 <ActivityIndicator color="#C9A84C" style={{ marginTop: 20 }} />
               </View>
             )}
+
+            {/* 2-second animated opening (matches the 2027 icon); covers everything above */}
+            <AnimatedSplash />
 
             {status === "onboarding" && <Redirect href="/onboarding" />}
             {status === "login" && <Redirect href="/auth/login" />}
