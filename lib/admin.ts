@@ -37,9 +37,9 @@ export async function amIAdmin(): Promise<boolean> {
 }
 
 export async function loadAdminStats(): Promise<AdminStats | null> {
-  const { data, error } = await supabase.rpc("admin_stats")
+  const { data, error } = await supabase.rpc("app_admin_stats")
   if (error) {
-    console.log("admin_stats error:", error.message)
+    console.log("app_admin_stats error:", error.message)
     return null
   }
   return data as AdminStats

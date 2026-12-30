@@ -1,10 +1,11 @@
 -- =============================================================================
 -- Admin numbers for the in-app Admin dashboard (Me tab → Admin dashboard).
+-- Named app_admin_stats so it never replaces the website's own admin_stats() (Reports page).
 -- Only accounts with profiles.role = 'admin' can call it; everyone else gets an error.
 -- Counts only, never names, emails or locations.
 -- Run in Supabase SQL editor. Safe to run twice.
 -- =============================================================================
-create or replace function public.admin_stats()
+create or replace function public.app_admin_stats()
 returns json
 language plpgsql
 stable
@@ -62,5 +63,5 @@ begin
 end;
 $$;
 
-revoke all on function public.admin_stats() from public, anon;
-grant execute on function public.admin_stats() to authenticated;
+revoke all on function public.app_admin_stats() from public, anon;
+grant execute on function public.app_admin_stats() to authenticated;

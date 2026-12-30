@@ -97,7 +97,7 @@ export default function AdminScreen() {
         >
           {!stats ? (
             <Text style={[styles.note, { color: theme.text }]}>
-              Numbers could not load. Run the admin_stats SQL in Supabase, then pull down to refresh.
+              Numbers could not load. Run the app_admin_stats SQL in Supabase, then pull down to refresh.
             </Text>
           ) : (
             <>
