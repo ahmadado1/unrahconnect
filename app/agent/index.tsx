@@ -1,4 +1,4 @@
-import { COUNTRY_DIALS, countryName, localizeCountryName } from "@/lib/countries"
+import { COUNTRY_DIALS, countriesByName, countryName, localizeCountryName } from "@/lib/countries"
 import SelectDropdown from "@/app/components/SelectDropdown"
 import { guessUserCountry, isOnAgencyWaitlist, joinAgencyWaitlist, pickCountry, sameCountry, type UserCountry } from "@/lib/userCountry"
 // Find an Agent: verified, paid agencies from the website's Agent Zone (active_agents view).
@@ -139,7 +139,7 @@ export default function FindAgentScreen() {
           <SelectDropdown
             label={t("agSoonNotYour")}
             value={myCountry.code}
-            options={COUNTRY_DIALS.map(c => ({ id: c.code, label: `${flagOf(c.code)}  ${countryName(c.code, i18n.language)}` }))}
+            options={countriesByName(i18n.language).map(c => ({ id: c.code, label: `${flagOf(c.code)}  ${countryName(c.code, i18n.language)}` }))}
             onChange={code => {
               const c = COUNTRY_DIALS.find(x => x.code === code)
               if (!c) return

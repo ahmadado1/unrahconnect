@@ -1,6 +1,6 @@
 import { useTheme } from "@/context/themeContext"
 import { useIsAgent } from "@/lib/accountType"
-import { NATIONALITIES, nationalityLabel } from "@/lib/countries"
+import { nationalitiesByName, nationalityLabel } from "@/lib/countries"
 import { Ionicons } from "@expo/vector-icons"
 import { useRouter } from "expo-router"
 import { useEffect, useState, useMemo } from "react"
@@ -44,7 +44,7 @@ export default function ProfileScreen() {
   const { t, i18n: i18nNow } = useTranslation()
   // Nationalities in the app language (the saved value stays the English word).
   const nationalityOptions = useMemo(
-    () => NATIONALITIES.map(n => ({ id: n.id, label: nationalityLabel(n.id, i18nNow.language) })),
+    () => nationalitiesByName(i18nNow.language).map(n => ({ id: n.id, label: nationalityLabel(n.id, i18nNow.language) })),
     [i18nNow.language]
   )
   const premium = usePremium()

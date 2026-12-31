@@ -37,7 +37,7 @@ import {
 } from "@/lib/agentApplication"
 import { submitAgentApplication, updateAgencyContact } from "@/lib/agentSignup"
 import { openAgentWebApplication } from "@/lib/agentWebApply"
-import { COUNTRY_DIALS, countryName } from "@/lib/countries"
+import { countriesByName, countryName } from "@/lib/countries"
 import { getUserFast, supabase } from "@/lib/supabase"
 
 const NAVY = "#1E3A5F"
@@ -123,7 +123,7 @@ export default function AgentApplyScreen() {
 
   // Countries in the app language; we save the English name so lists and filters stay consistent.
   const countryOptions = useMemo(
-    () => COUNTRY_DIALS.map(c => ({ id: c.name, label: countryName(c.code, i18n.language), prefix: c.code })),
+    () => countriesByName(i18n.language).map(c => ({ id: c.name, label: countryName(c.code, i18n.language), prefix: c.code })),
     [i18n.language],
   )
 

@@ -12,7 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context"
 import LanguageDropdown from "../components/LanguageDropdown"
 import PhoneInput from "../components/PhoneInput"
 import SelectDropdown from "../components/SelectDropdown"
-import { NATIONALITIES, nationalityLabel } from "@/lib/countries"
+import { nationalitiesByName, nationalityLabel } from "@/lib/countries"
 import { getPendingReferral, isValidReferralCode, linkPilgrimToAgent, normalizeReferralCode } from "@/lib/referral"
 import { getUserFast, supabase } from "../../lib/supabase"
 
@@ -37,7 +37,7 @@ export default function SetupScreen() {
   const { t, i18n: i18nNow } = useTranslation()
   // Nationalities in the app language (the saved value stays the English word).
   const nationalityOptions = useMemo(
-    () => NATIONALITIES.map(n => ({ id: n.id, label: nationalityLabel(n.id, i18nNow.language) })),
+    () => nationalitiesByName(i18nNow.language).map(n => ({ id: n.id, label: nationalityLabel(n.id, i18nNow.language) })),
     [i18nNow.language]
   )
 

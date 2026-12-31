@@ -1,7 +1,7 @@
 import i18n from "@/i18n"
 import { useTheme } from "@/context/themeContext"
 import {
-  COUNTRY_DIALS,
+  countriesByName,
   countryName,
   detectDefaultCountryCode,
   digitsOnly,
@@ -65,7 +65,7 @@ export default function PhoneInput({
   // Country names in the app language (search works in English and in the app language).
   const lang = i18n.language || "en"
   const countries = useMemo(
-    () => COUNTRY_DIALS.map(c => ({ ...c, local: countryName(c.code, lang) })),
+    () => countriesByName(lang).map(c => ({ ...c, local: countryName(c.code, lang) })),
     [lang]
   )
   const filtered = useMemo(() => {

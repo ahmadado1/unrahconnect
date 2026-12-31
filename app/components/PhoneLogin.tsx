@@ -4,7 +4,7 @@ import TouchableOpacity from "@/app/components/AppPressable"
 import { AnimatedHeroIcon } from "@/components/AnimatedHeroIcon"
 import { useTheme } from "@/context/themeContext"
 import {
-  COUNTRY_DIALS,
+  countriesByName,
   countryName,
   detectDefaultCountryCode,
   digitsOnly,
@@ -32,7 +32,6 @@ import {
 import { KeyboardAvoidingView } from "react-native-keyboard-controller"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 
-const PRIORITY_COUNTRIES = ["NG", "SA", "EG", "PK", "IN", "BD", "TR", "GB", "US"]
 const CODE_LENGTH = 6
 const RESEND_SECONDS = 60
 /** Twilio Verify codes stay valid for about 10 minutes. Supabase reports a wrong code and an expired code with the same message. */
@@ -98,10 +97,8 @@ export default function PhoneLogin({ onBack }: Props) {
   const [secondsLeft, setSecondsLeft] = useState(0)
 
   const countryOptions = useMemo(() => {
-    const byCode = new Map(COUNTRY_DIALS.map(country => [country.code, country]))
-    const priority = PRIORITY_COUNTRIES.map(code => byCode.get(code)).filter(country => country != null)
-    const rest = COUNTRY_DIALS.filter(country => !PRIORITY_COUNTRIES.includes(country.code))
-    return [...priority, ...rest].map(country => ({
+    // A to Z in the app language
+    return countriesByName(i18n.language).map(country => ({
       id: country.code,
       label: countryName(country.code, i18n.language),
       prefix: country.dial,

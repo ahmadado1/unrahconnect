@@ -343,3 +343,26 @@ export function nationalityLabel(id: string, language?: string) {
   const code = NATIONALITY_TO_CODE[id]
   return code ? countryName(code, lang) : id
 }
+
+// ─── Lists for forms: A to Z in the user's language ─────────────────────────
+// (COUNTRY_DIALS and NATIONALITIES keep their original order: other code relies on it.)
+
+function collator(language?: string) {
+  try {
+    return new Intl.Collator(langOf(language), { sensitivity: "base" })
+  } catch {
+    return new Intl.Collator("en", { sensitivity: "base" })
+  }
+}
+
+/** All countries sorted A–Z by their name in the app language (e.g. Arabic order in Arabic). */
+export function countriesByName(language?: string): CountryDial[] {
+  const c = collator(language)
+  return [...COUNTRY_DIALS].sort((a, b) => c.compare(countryName(a.code, language), countryName(b.code, language)))
+}
+
+/** All nationalities sorted A–Z by the label shown in the app language. */
+export function nationalitiesByName(language?: string): NationalityOption[] {
+  const c = collator(language)
+  return [...NATIONALITIES].sort((a, b) => c.compare(nationalityLabel(a.id, language), nationalityLabel(b.id, language)))
+}
