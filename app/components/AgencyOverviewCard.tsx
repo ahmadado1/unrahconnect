@@ -7,7 +7,7 @@ import { useFocusEffect, useRouter } from "expo-router"
 import { useCallback, useState } from "react"
 import { useTranslation } from "react-i18next"
 import i18n from "@/i18n"
-import { Share, StyleSheet, Text, View } from "react-native"
+import { Alert, Share, StyleSheet, Text, View } from "react-native"
 import TouchableOpacity from "@/app/components/AppPressable"
 import { agentJoinUrl, getMyAgentProfile, type AgentProfile } from "@/lib/agents"
 import { getUserFast, supabase } from "@/lib/supabase"
@@ -18,6 +18,8 @@ const GOLD = "#C9A84C"
 type Numbers = { pilgrims: number; contacts: number }
 
 function isLive(agent: AgentProfile) {
+  // The agent code and Share QR only show once the agency is verified.
+  if (!agent.verified) return false
   const status = String(agent.status || "").toLowerCase()
   if (status !== "active") return false
   if (!agent.paid_until) return true // free founding agency
@@ -25,8 +27,12 @@ function isLive(agent: AgentProfile) {
 }
 
 /** Opens the share sheet (WhatsApp, SMS…) with the agency's join link. */
-export async function shareAgencyQr(agent: Pick<AgentProfile, "agent_code" | "business_name">) {
-  if (!agent.agent_code) return
+export async function shareAgencyQr(agent: Pick<AgentProfile, "agent_code" | "business_name" | "verified">) {
+  // Not verified yet: no QR to share (pilgrims can only join checked agencies).
+  if (!agent.agent_code || !agent.verified) {
+    Alert.alert(i18n.t("dashQrLockedTitle"), i18n.t("dashQrLocked"))
+    return
+  }
   const url = agentJoinUrl(agent.agent_code)
   const message = i18n.t("agencyShareMsg", { name: agent.business_name || "", url, code: agent.agent_code })
   await Share.share({ message }).catch(() => {})

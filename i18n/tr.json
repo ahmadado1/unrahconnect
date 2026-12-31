@@ -3129,7 +3129,7 @@
   "mp_locOff": "Konum kapalı",
   "mp_locOffSub": "Kendinizi haritada görmek için konumu açın",
   "mp_family": "Aile haritada",
-  "mp_familySub": "Ayrı düşerseniz birbirinizi haritada görmek için ailenizi ekleyin.",
+  "mp_familySub": "Mekke veya Medine'de ayrı düşerseniz birbirinizi görmek için ailenizi ekleyin.",
   "mp_away": "{{dist}} uzakta",
   "mp_shareLoc": "Konumumu paylaş",
   "mp_sos": "SOS",
@@ -3139,5 +3139,7 @@
   "mp_open": "Haritayı aç",
   "applyLockedHint": "Acente adı, sahibi ve ülke kontrol ediliyor, bu yüzden değiştirilemez. İletişim bilgilerinizi ve açıklamanızı yine de güncelleyebilirsiniz.",
   "ap_foundingBody": "Kurucu acente teklifi: UmrahConnect'teki ilk 100 acente ücretsiz listelenir. Şimdi ödeme yok, ücretli planlar başlamadan önce size haber vereceğiz.",
-  "ap_foundingTag": "İlk 100 acenteye ücretsiz"
+  "ap_foundingTag": "İlk 100 acenteye ücretsiz",
+  "dashQrLockedTitle": "Doğrulamadan sonra QR kod",
+  "dashQrLocked": "QR kodunuz ve acente kodunuz, acenteniz doğrulandıktan sonra burada görünür. Belgeleri genellikle 2 iş günü içinde kontrol ederiz."
 }

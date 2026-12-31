@@ -3134,7 +3134,7 @@
   "mp_locOff": "Localisation désactivée",
   "mp_locOffSub": "Activez la localisation pour vous voir sur la carte",
   "mp_family": "La famille sur la carte",
-  "mp_familySub": "Ajoutez votre famille pour vous retrouver sur la carte si vous êtes séparés.",
+  "mp_familySub": "Ajoutez votre famille pour vous retrouver si vous êtes séparés à La Mecque ou à Médine.",
   "mp_away": "à {{dist}}",
   "mp_shareLoc": "Partager ma position",
   "mp_sos": "SOS",
@@ -3144,5 +3144,7 @@
   "mp_open": "Ouvrir la carte",
   "applyLockedHint": "Le nom de l'agence, le gérant et le pays sont en cours de vérification et ne peuvent pas être modifiés. Vous pouvez encore mettre à jour vos coordonnées et votre description.",
   "ap_foundingBody": "Offre agences fondatrices : les 100 premières agences sur UmrahConnect sont référencées gratuitement. Rien à payer maintenant, nous vous préviendrons avant le début des offres payantes.",
-  "ap_foundingTag": "Gratuit pour les 100 premières"
+  "ap_foundingTag": "Gratuit pour les 100 premières",
+  "dashQrLockedTitle": "QR code après vérification",
+  "dashQrLocked": "Votre QR code et votre code agent apparaîtront ici une fois votre agence vérifiée. Nous vérifions généralement les documents sous 2 jours ouvrés."
 }

@@ -275,8 +275,14 @@ export default function AgentDashboard() {
           </View>
         </View>
 
-        {/* ─── QR + agent code ─────────────────────────────────────────── */}
-        {code ? (
+        {/* ─── QR + agent code: only once the agency is verified ─────────── */}
+        {!agent.verified ? (
+          <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, alignItems: "center" }]}>
+            <Ionicons name="lock-closed" size={26} color={GOLD} />
+            <Text style={[styles.cardTitle, { color: theme.text, marginTop: 8 }]}>{t("dashQrLockedTitle")}</Text>
+            <Text style={[styles.body, { color: theme.textSecondary, textAlign: "center" }]}>{t("dashQrLocked")}</Text>
+          </View>
+        ) : code ? (
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border, alignItems: "center" }]}>
             <Text style={[styles.cardTitle, { color: theme.text, alignSelf: "flex-start" }]}>{t("agentYourQr")}</Text>
             <View style={styles.qrBox}>
