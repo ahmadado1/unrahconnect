@@ -1,4 +1,5 @@
 import TouchableOpacity from "@/app/components/AppPressable";
+import LanguagePill from "@/app/components/LanguagePill"
 import LegalAgreementText from "@/app/components/LegalAgreementText";
 import { AnimatedHeroIcon } from "@/components/AnimatedHeroIcon";
 import { useTheme } from "@/context/themeContext";
@@ -344,6 +345,9 @@ export default function LoginScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+
+          {/* Language: first-time users can switch before signing in */}
+          <LanguagePill />
 
           {/* Header */}
           <View style={styles.header}>

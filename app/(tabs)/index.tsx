@@ -709,46 +709,36 @@ export default function HomeScreen() {
         {/* Adhkar, under Umrah Journey; morning 8–11am, evening 5–6pm only */}
         <HomeAdhkarCard window={adhkarWindow} />
 
+        {/* ── QURAN PREVIEW: always shown (Mulk at night, Kahf on Friday, else last read) ── */}
+        <QuranHomeCard
+          card={homeQuranCard}
+          previewText={homeQuranPreview}
+          startLabel={t("quranHomeStartReading")}
+          loading={!homeQuranPreview}
+          onPress={openHomeQuranCard}
+        />
+        {/* Set a reading goal: Premium only, and only while no goal is running */}
+        {premium.isPremium && !quranGoal ? (
+          <NewGlow id="goal" style={{ alignSelf: "center", marginTop: 10 }} radius={999}>
+            <TouchableOpacity
+              style={[styles.goalPill, { borderColor: theme.border, backgroundColor: theme.card }]}
+              onPress={() => {
+                void markFeatureSeen("goal")
+                setGoalSheetOpen(true)
+              }}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="flag" size={16} color={GOLD} />
+              <Text style={[styles.goalPillText, { color: theme.text }]}>{t("qgSetGoal")}</Text>
+            </TouchableOpacity>
+          </NewGlow>
+        ) : null}
+
         {/* ── TODAY'S DHIKR ── */}
         <HomeDhikrCard dhikr={dhikr} faved={dhikrFaved} onToggleFav={() => setDhikrFaved(!dhikrFaved)} />
 
         {/* ── QUICK ACCESS: one wide box that slides slowly on its own ── */}
         <QuickAccessCard />
-
-        {/* ── QURAN PREVIEW (Mulk at night, Kahf on Friday, else last read) ── */}
-        {premium.isPremium && quranGoal ? (
-          <QuranGoalCard goal={quranGoal} count={runningGoals} onEdit={() => setGoalSheetOpen(true)} />
-        ) : (
-          <>
-            <QuranHomeCard
-              card={homeQuranCard}
-              previewText={homeQuranPreview}
-              startLabel={t("quranHomeStartReading")}
-              loading={!homeQuranPreview}
-              onPress={openHomeQuranCard}
-            />
-            {/* Set a reading goal: Premium only (free users read about it on the Premium screen) */}
-            {premium.isPremium ? (
-              <NewGlow id="goal" style={{ alignSelf: "center", marginTop: 10 }} radius={999}>
-                <TouchableOpacity
-                  style={[styles.goalPill, { borderColor: theme.border, backgroundColor: theme.card }]}
-                  onPress={() => {
-                    void markFeatureSeen("goal")
-                    setGoalSheetOpen(true)
-                  }}
-                  activeOpacity={0.85}
-                >
-                  <Ionicons name="flag" size={16} color={GOLD} />
-                  <Text style={[styles.goalPillText, { color: theme.text }]}>{t("qgSetGoal")}</Text>
-                </TouchableOpacity>
-              </NewGlow>
-            ) : null}
-          </>
-        )}
-        <QuranGoalSheet
-          visible={goalSheetOpen}
-          onClose={() => setGoalSheetOpen(false)}
-        />
 
         {/* ── LISTEN TO THE QURAN (Premium: continue where you stopped) ── */}
         {/* Quran player: Premium gets the big player (continues at the exact second),
@@ -756,6 +746,15 @@ export default function HomeScreen() {
         <View style={{ marginHorizontal: 16, marginTop: 12 }}>
           <QuranHomePlayer />
         </View>
+
+        {/* ── QURAN GOAL (Premium): after the player, only once a goal is set ── */}
+        {premium.isPremium && quranGoal ? (
+          <QuranGoalCard goal={quranGoal} count={runningGoals} onEdit={() => setGoalSheetOpen(true)} />
+        ) : null}
+        <QuranGoalSheet
+          visible={goalSheetOpen}
+          onClose={() => setGoalSheetOpen(false)}
+        />
 
         {/* ── ISLAMIC (HIJRI) CALENDAR: this week + next event ── */}
         <HomeCalendarCard />
