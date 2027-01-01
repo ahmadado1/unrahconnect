@@ -3143,5 +3143,9 @@
   "ap_foundingBody": "Founding agency offer: the first 100 agencies on UmrahConnect are listed for free. Nothing to pay now, we'll tell you before paid plans start.",
   "ap_foundingTag": "Free for the first 100",
   "dashQrLockedTitle": "QR code after verification",
-  "dashQrLocked": "Your QR code and agent code appear here once your agency is verified. We usually check documents within 2 working days."
+  "dashQrLocked": "Your QR code and agent code appear here once your agency is verified. We usually check documents within 2 working days.",
+  "fam_discTitle": "Share your location with family",
+  "fam_discBody": "UmrahConnect collects location data to let the family members you added see where you are, even when the app is closed or not in use. This only happens while Trip mode is on, and Trip mode turns off by itself after 30 days. You can stop sharing at any time.",
+  "fam_discNo": "Not now",
+  "fam_discYes": "Continue"
 }

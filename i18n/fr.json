@@ -3146,5 +3146,9 @@
   "ap_foundingBody": "Offre agences fondatrices : les 100 premières agences sur UmrahConnect sont référencées gratuitement. Rien à payer maintenant, nous vous préviendrons avant le début des offres payantes.",
   "ap_foundingTag": "Gratuit pour les 100 premières",
   "dashQrLockedTitle": "QR code après vérification",
-  "dashQrLocked": "Votre QR code et votre code agent apparaîtront ici une fois votre agence vérifiée. Nous vérifions généralement les documents sous 2 jours ouvrés."
+  "dashQrLocked": "Votre QR code et votre code agent apparaîtront ici une fois votre agence vérifiée. Nous vérifions généralement les documents sous 2 jours ouvrés.",
+  "fam_discTitle": "Partager votre position avec votre famille",
+  "fam_discBody": "UmrahConnect collecte des données de localisation pour permettre aux membres de votre famille ajoutés de voir où vous êtes, même lorsque l'application est fermée ou non utilisée. Cela se fait uniquement pendant le mode Voyage, qui s'arrête seul après 30 jours. Vous pouvez arrêter le partage à tout moment.",
+  "fam_discNo": "Pas maintenant",
+  "fam_discYes": "Continuer"
 }

@@ -111,7 +111,17 @@ export default function FamilyScreen() {
     ])
   }
 
+  // Google Play rule: explain background location in the app BEFORE the phone asks for permission.
   const toggleTrip = async (on: boolean) => {
+    if (on) {
+      const agreed = await new Promise<boolean>(resolve =>
+        Alert.alert(t("fam_discTitle"), t("fam_discBody"), [
+          { text: t("fam_discNo"), style: "cancel", onPress: () => resolve(false) },
+          { text: t("fam_discYes"), onPress: () => resolve(true) },
+        ], { cancelable: true, onDismiss: () => resolve(false) }),
+      )
+      if (!agreed) return
+    }
     setBusy("trip")
     if (on) {
       const r = await startTripMode()
